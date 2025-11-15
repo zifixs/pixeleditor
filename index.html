@@ -1,0 +1,2992 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Art Editor</title>
+    <style>
+        /* --- ОБЩИЕ СТИЛИ И ПЕРЕМЕННЫЕ --- */
+        :root {
+            --bg-color: #1e1e1e;
+            --bg-light: #2a2a2a;
+            --bg-lighter: #3c3c3c;
+            --text-color: #d4d4d4;
+            --primary-color: #0e639c;
+            --primary-hover: #1177bb;
+            --border-color: #4a4a4a;
+            --danger-color: #c93c3c;
+            --success-color: #3c9c3c;
+            --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            --pixel-grid-color: rgba(200, 200, 200, 0.1);
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: var(--text-color);
+            border: 1px solid var(--primary-hover);
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+        
+        button.secondary {
+            background-color: var(--bg-lighter);
+            border-color: var(--border-color);
+        }
+        button.secondary:hover {
+            background-color: var(--border-color);
+        }
+
+        button:disabled {
+            background-color: var(--bg-lighter);
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        input, select {
+            background-color: var(--bg-light);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        /* --- СТАРТОВЫЙ ЭКРАН (МЕНЕДЖЕР ПРОЕКТОВ) --- */
+        #project-manager {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .pm-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .pm-header h1 {
+            margin: 0;
+        }
+
+        .pm-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        #project-search {
+            width: 250px;
+        }
+
+        #project-list-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding-top: 20px;
+        }
+        
+        #project-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .project-card {
+            background-color: var(--bg-light);
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-color);
+            transition: box-shadow 0.2s, transform 0.2s;
+        }
+        
+        .project-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .project-thumbnail {
+            width: 100%;
+            padding-top: 100%; /* 1:1 Aspect Ratio */
+            position: relative;
+            background-color: var(--bg-color);
+            cursor: pointer;
+        }
+
+        .project-thumbnail img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            image-rendering: pixelated;
+        }
+
+        .project-info {
+            padding: 15px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .project-name {
+            font-size: 1.1em;
+            font-weight: bold;
+            margin: 0 0 10px 0;
+        }
+
+        .project-meta {
+            font-size: 0.8em;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+        
+        .project-last-action {
+            font-size: 0.85em;
+            color: #ccc;
+            margin-top: auto;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .project-actions {
+            display: flex;
+            gap: 5px;
+            padding: 0 15px 15px 15px;
+            flex-wrap: wrap;
+        }
+        
+        .project-actions button {
+            flex-grow: 1;
+            padding: 5px;
+            font-size: 12px;
+        }
+        
+        /* --- ЭКРАН РЕДАКТОРА --- */
+        #editor-view {
+            display: none; /* Скрыт по умолчанию */
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 15px;
+            background-color: var(--bg-light);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        
+        #project-title {
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+        
+        #unsaved-indicator {
+            color: var(--danger-color);
+            margin-left: 5px;
+            display: none;
+        }
+
+        .main-editor-area {
+            display: flex;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+
+        /* Панель инструментов (слева) */
+        .left-panel {
+            width: 60px;
+            background-color: var(--bg-light);
+            padding: 10px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            border-right: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+
+        .tool-button {
+            width: 40px;
+            height: 40px;
+            background-color: var(--bg-lighter);
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 4px;
+        }
+        
+        .tool-button.active {
+            background-color: var(--primary-color);
+            border-color: var(--primary-hover);
+        }
+        
+        .tool-button img {
+            width: 24px;
+            height: 24px;
+            filter: invert(0.8);
+        }
+        
+        .tool-button.active img {
+            filter: invert(1);
+        }
+
+        .color-picker-container {
+            margin-top: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+        }
+        
+        #color-picker {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            width: 60px;
+            height: 60px;
+            background-color: transparent;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        #color-picker:hover {
+            border-color: var(--primary-color);
+            transform: scale(1.05);
+        }
+        #color-picker::-webkit-color-swatch {
+            border-radius: 6px;
+            border: none;
+        }
+        #color-picker::-moz-color-swatch {
+            border-radius: 6px;
+            border: none;
+        }
+        
+        .color-input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            width: 100%;
+        }
+        
+        .color-input-label {
+            font-size: 0.85em;
+            color: var(--text-color);
+            opacity: 0.8;
+        }
+        
+        #color-hex-input {
+            width: 100%;
+            padding: 6px;
+            font-family: monospace;
+            font-size: 12px;
+            text-transform: uppercase;
+            text-align: center;
+        }
+        
+        .current-color-display {
+            width: 100%;
+            height: 30px;
+            border-radius: 4px;
+            border: 2px solid var(--border-color);
+            background-color: var(--bg-lighter);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            color: var(--text-color);
+            font-family: monospace;
+        }
+
+        /* Центральная область (холст) */
+        .center-panel {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: auto;
+            background-color: var(--bg-color);
+            background-image: 
+                linear-gradient(45deg, var(--bg-light) 25%, transparent 25%), 
+                linear-gradient(-45deg, var(--bg-light) 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, var(--bg-light) 75%),
+                linear-gradient(-45deg, transparent 75%, var(--bg-light) 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        #canvas-container {
+            position: relative;
+            overflow: auto;
+        }
+
+        #main-canvas, #selection-canvas {
+            background-color: transparent;
+            image-rendering: pixelated;
+            cursor: crosshair;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #grid-canvas, #onion-skin-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        #main-canvas { z-index: 10; }
+        #grid-canvas { z-index: 20; }
+        #selection-canvas { z-index: 30; pointer-events: none; }
+        #onion-skin-canvas { z-index: 5; opacity: 0.4; }
+
+        /* Правая панель (слои, палитра, предпросмотр) */
+        .right-panel {
+            width: 280px;
+            background-color: var(--bg-light);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        
+        .panel-section {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .panel-section h3 {
+            margin: 0 0 10px 0;
+            font-size: 1em;
+        }
+        
+        /* Предпросмотр */
+        #preview-container {
+            width: 100%;
+            padding-top: 100%; /* 1:1 Aspect Ratio */
+            position: relative;
+            background-color: var(--bg-color);
+            margin-bottom: 10px;
+        }
+        #preview-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            image-rendering: pixelated;
+        }
+        .fps-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .fps-control input { width: 50px; }
+
+        /* Слои */
+        #layer-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        
+        .layer-item {
+            display: flex;
+            align-items: center;
+            padding: 5px;
+            cursor: pointer;
+            border-radius: 3px;
+            margin-bottom: 3px;
+        }
+        
+        .layer-item.active {
+            background-color: var(--primary-color);
+        }
+        
+        .layer-name {
+            flex-grow: 1;
+            margin-left: 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Стили для Drag & Drop слоев */
+        .layer-item.dragging {
+            opacity: 0.4;
+        }
+        .layer-item.drag-over-top { border-top: 2px solid var(--primary-hover); }
+        .layer-item.drag-over-bottom { border-bottom: 2px solid var(--primary-hover); }
+
+        #layer-opacity-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        #layer-opacity-control label {
+            font-size: 0.9em;
+        }
+        #layer-opacity-slider { width: 100%; }
+
+
+
+
+        .layer-name input {
+            width: 100%;
+            box-sizing: border-box;
+            background-color: var(--bg-lighter);
+            color: var(--text-color);
+            border: 1px solid var(--primary-color);
+            padding: 2px;
+            margin-left: -2px; /* compensation for padding */
+        }
+        
+        .layer-visibility {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            opacity: 0.7;
+        }
+        .layer-visibility:hover { opacity: 1; }
+
+        /* Палитра */
+        #palette-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(24px, 1fr));
+            gap: 4px;
+        }
+        
+        .palette-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 3px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            box-sizing: border-box;
+        }
+        
+        .palette-color.active {
+            border-color: var(--text-color);
+            transform: scale(1.1);
+        }
+
+        /* Нижняя панель (кадры и история) */
+        .bottom-panel {
+            height: 180px;
+            background-color: var(--bg-light);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+        
+        .bottom-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .tab-button {
+            padding: 8px 15px;
+            cursor: pointer;
+            background: none;
+            border: none;
+            color: var(--text-color);
+            opacity: 0.7;
+        }
+        
+        .tab-button.active {
+            background-color: var(--bg-color);
+            opacity: 1;
+        }
+        
+        .tab-content {
+            flex-grow: 1;
+            overflow: hidden;
+            padding: 10px;
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Кадры */
+        #frames-panel-content {
+            flex-direction: row;
+            align-items: center;
+            gap: 10px;
+            overflow-x: auto;
+        }
+        
+        .frame {
+            flex-shrink: 0;
+            width: 100px;
+            height: 100px;
+            border: 2px solid var(--border-color);
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+            background-color: var(--bg-color);
+        }
+        
+        .frame.active {
+            border-color: var(--primary-color);
+        }
+        
+        .frame canvas {
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        
+        .frame-number {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 12px;
+            color: white;
+            background: rgba(0,0,0,0.5);
+            padding: 1px 4px;
+            border-radius: 3px;
+        }
+        
+        .frame-actions {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            display: none;
+        }
+        .frame:hover .frame-actions { display: flex; gap: 2px; }
+        .frame-actions button { padding: 2px; font-size: 10px; line-height: 1; }
+        
+        #add-frame-btn {
+            width: 100px;
+            height: 100px;
+            font-size: 40px;
+            flex-shrink: 0;
+        }
+
+        /* Стили для Drag & Drop кадров */
+        .frame.dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+        .drag-over {
+            border-left: 3px solid var(--primary-hover);
+            transform: scale(1.05);
+        }
+        
+        /* История действий */
+        #history-log {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+            flex-grow: 1;
+            font-size: 13px;
+        }
+        #history-log li {
+            padding: 3px 5px;
+            border-radius: 3px;
+        }
+        #history-log li:nth-child(odd) {
+            background-color: var(--bg-lighter);
+        }
+
+        /* --- МОДАЛЬНЫЕ ОКНА --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background-color: var(--bg-light);
+            padding: 25px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 450px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+        }
+
+        .modal-content h2 {
+            margin-top: 0;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .modal-actions {
+            margin-top: 20px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        
+        /* --- Утилиты --- */
+        .hidden {
+            display: none !important;
+        }
+        
+        [data-tooltip] {
+            position: relative;
+        }
+        [data-tooltip]:before {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 5px 10px;
+            background: var(--bg-lighter);
+            color: var(--text-color);
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.2s, visibility 0.2s;
+            z-index: 1001;
+        }
+        [data-tooltip]:hover:before {
+            opacity: 1;
+            visibility: visible;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- =================================================================== -->
+    <!-- =================== СТАРТОВЫЙ ЭКРАН (МЕНЕДЖЕР ПРОЕКТОВ) =================== -->
+    <!-- =================================================================== -->
+    <div id="project-manager">
+        <header class="pm-header">
+            <h1>Pixel Art Editor</h1>
+            <div class="pm-controls">
+                <input type="search" id="project-search" placeholder="Поиск по названию...">
+                <select id="project-sort">
+                    <option value="modified-desc">Сортировать: по дате изменения</option>
+                    <option value="name-asc">Сортировать: по имени (А-Я)</option>
+                </select>
+                <button id="import-project-btn" data-tooltip="Импортировать проект из JSON файла">Открыть</button>
+                <button id="new-project-btn">Новый проект</button>
+            </div>
+        </header>
+        <main id="project-list-container">
+            <div id="project-list">
+                <!-- Карточки проектов будут вставлены сюда -->
+            </div>
+            <p id="no-projects-msg" class="hidden">Проектов пока нет. Создайте новый!</p>
+        </main>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ========================= ЭКРАН РЕДАКТОРА ========================= -->
+    <!-- =================================================================== -->
+    <div id="editor-view">
+        <header class="editor-header">
+            <div>
+                <button id="back-to-projects-btn" data-tooltip="Вернуться к списку проектов">&lt; Проекты</button>
+                <span id="project-title"></span><span id="unsaved-indicator">*</span>
+            </div>
+            <div>
+                <button id="undo-btn" data-tooltip="Отменить (Ctrl+Z)" disabled>Undo</button>
+                <button id="redo-btn" data-tooltip="Повторить (Ctrl+Y)" disabled>Redo</button>
+                <button id="export-png-btn" data-tooltip="Экспорт кадра в PNG">Экспорт PNG</button>
+                <button id="export-anim-btn" data-tooltip="Экспорт анимации (ZIP)">Экспорт Анимации</button>
+                <button id="save-project-btn" data-tooltip="Сохранить проект (Ctrl+S)">Сохранить</button>
+            </div>
+        </header>
+
+        <main class="main-editor-area">
+            <!-- Левая панель: Инструменты -->
+            <aside class="left-panel">
+                <div id="tools-container">
+                    <button class="tool-button active" data-tool="pencil" data-tooltip="Карандаш (P)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXBlbmNpbCI+PHBhdGggZD0iTTIzIDE5YTItMiAwIDAgMS0yIDJIN2EyLTIgMCAwIDEtMi0yVjVhMi0yIDAgMCAxIDItMmgxNGMyLjIgMCA0IDEuOCAzIDR2OGE1IDUgMCAwIDEtNyA3bC0zIDNhNSA1IDAgMCAwLTcgN3YxIi8+PHBhdGggZD0iTTE4LjUgMi41YTItMiAwIDAgMSAzIDNsLTEyIDEyTDIgMjJsMy41LTdsMTItMTJaIi8+PC9zdmc+"></button>
+                    <button class="tool-button" data-tool="eraser" data-tooltip="Ластик (E)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWVyYXNlciI+PHBhdGggZD0iTTIxIDE5YTIgMiAwIDAgMS0yIDJIN2EyLTIgMCAwIDEtMi0yVjVhMi0yIDAgMCAxIDItMmgxNGMyLjIgMCA0IDEuOCAzIDR2OGE1IDUgMCAwIDEtNyA3bC0zIDNhNSA1IDAgMCAwLTcgN3YxIi8+PHBhdGggZD0iTTE4IDljLTEuMSAwLTIgLjktMiAybTAtNGMtMS4xIDAtMiAuOS0yIDJtMiA0YzEuMSAwIDItLjkgMi0ybTAtNGMxLjEgMCAyLS45IDItMiIvPjwvc3ZnPg=="></button>
+                    <button class="tool-button" data-tool="fill" data-tooltip="Заливка (F)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZhtPSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXBhaW50LWJ1Y2tldCI+PHBhdGggZD0iTTE5IDEyYTcgNyAwIDAgMS0xNCAwYzAtMy4zIDEuOC02LjIgNC41LTguMWE3IDcgMCAwIDEgOS45IDguMVoiLz48cGF0aCBkPSJNMjIgMTJsLTUuMi01LjJNMtwoMTlsNi4yLTYuMiIvPjwvc3ZnPg=="></button>
+                    <button class="tool-button" data-tool="picker" data-tooltip="Пипетка (I)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWV5ZS1kcm9wcGVyIj48cGF0aCBkPSJtMTQgOS02IDYiLz48cGF0aCBkPSJNMi4wNTIgMTEuOTQ4bDYuMDk0IDYuMDk0YzEuNTYyIDEuNTYyIDQuMDk1IDEuNTYyIDUuNjU2IDBsNS42NTctNS42NTdjLjcwNy0uNzA3IDEuMDYtMS42NTEgMS4wNi0yLjY1M1Y1LjE3NmMwLTEuNTYyLTEuMjY2LTIuODI4LTIuODI4LTIuODI4SDUuMTc2Yy0xIDAtMS45NDYuMzUzLTIuNjUzIDEuMDZsLTUuNjU3IDUuNjU3Yy0xLjU2MiAxLjU2Mi0xLjU2MiA0LjA5NSAwIDUuNjU3WiIvPjwvc3ZnPg=="></button>
+                    <button class="tool-button" data-tool="line" data-tooltip="Линия (L)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXNwbGFzaCI+PGxpbmUgeDE9IjUiIHgyPSIxOSIgeTE9IjUiIHkyPSIxOSIvPjwvc3ZnPg=="></button>
+                    <button class="tool-button" data-tool="rect" data-tooltip="Прямоугольник (R)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXJlY3RhbmdsZS1ob3Jpem9udGFsIj48cmVjdCB3aWR0aD0iMjAiIGhlaWdodD0iMTIiIHg9IjIiIHk9IjYiIHJ4PSIyIi8+PC9zdmc+"></button>
+                    <button class="tool-button" data-tool="select" data-tooltip="Выделение (M)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1kYXNoYXJyYXk9IjQgMiI+PHJlY3Qgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiB4PSIzIiB5PSIzIiByeD0iMiIvPjwvc3ZnPg=="></button>
+                    <button class="tool-button" data-tool="replace-color" data-tooltip="Замена цвета"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMCAxMGMwIDUtNSA4LTggOC00IDAtOC0zLTgtOHMzLjEzLTcuNDIgNy4yNC04LjA2Ii8+PHBhdGggZD0iTTMTIgNWwtMy41IDMuNU0xMiA1djMuNUwxNS41IDUiLz48cGF0aCBkPSJtMTQgOSA2IDYiLz48cGF0aCBkPSJNMTkuMTcgMTEuMTdhMi44MiAyLjgyIDAgMCAxIDAgNGwtNSA1YTIuODIgMi44MiAwIDAgMS00IDBsLTUgNWEyLjgyIDIuODIgMCAwIDEgMC00bDEwLTEwYTIuODIgMi44MiAwIDAgMSAzLjk5IDBaIi8+PC9zdmc+"></button>
+                </div>
+                <div class="color-picker-container">
+                    <input type="color" id="color-picker" value="#FFFFFF" data-tooltip="Выбор цвета">
+                    <div class="color-input-group">
+                        <label class="color-input-label">HEX код:</label>
+                        <input type="text" id="color-hex-input" value="#FFFFFF" placeholder="#FFFFFF" maxlength="7" data-tooltip="Введите цвет в формате #RRGGBB">
+                    </div>
+                    <div class="current-color-display" id="current-color-display" style="background-color: #FFFFFF;">
+                        #FFFFFF
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Центральная панель: Холст -->
+            <main class="center-panel">
+                <div id="canvas-container">
+                    <canvas id="onion-skin-canvas"></canvas>
+                    <canvas id="main-canvas"></canvas>
+                    <canvas id="selection-canvas"></canvas>
+                    <canvas id="grid-canvas"></canvas>
+                </div>
+            </main>
+
+            <!-- Правая панель: Предпросмотр, Слои, Палитра -->
+            <aside class="right-panel">
+                <div class="panel-section">
+                    <h3>Предпросмотр</h3>
+                    <div id="preview-container">
+                        <canvas id="preview-canvas"></canvas>
+                    </div>
+                    <div class="fps-control">
+                        <label for="fps-slider">FPS:</label>
+                        <input type="range" id="fps-slider" min="1" max="30" value="12">
+                        <span id="fps-value">12</span>
+                    </div>
+                </div>
+                <div class="panel-section">
+                    <h3>Слои</h3>
+                    <div id="layer-controls">
+                        <button id="add-layer-btn" data-tooltip="Добавить слой">+</button>
+                        <button id="remove-layer-btn" data-tooltip="Удалить слой">-</button>
+                        <button id="move-layer-up-btn" data-tooltip="Поднять слой">↑</button>
+                        <button id="move-layer-down-btn" data-tooltip="Опустить слой">↓</button>
+                    </div>
+                    <div id="layer-opacity-control">
+                        <label for="layer-opacity-slider">Прозр:</label>
+                        <input type="range" id="layer-opacity-slider" min="0" max="100" value="100">
+                        <span id="layer-opacity-value">100%</span>
+                    </div>
+                    <ul id="layer-list"></ul>
+                </div>
+                <div class="panel-section">
+                    <h3>Палитра</h3>
+                    <div id="palette-container"></div>
+                    <button id="add-to-palette-btn" style="width:100%; margin-top:10px;">Добавить текущий цвет</button>
+                </div>
+                <div class="panel-section">
+                    <h3>Эффекты</h3>
+                    <button id="onion-skin-btn" data-tooltip="Просвечивание кадров (O)">Onion Skin</button>
+                    <button id="invert-colors-btn" data-tooltip="Инвертировать цвета слоя">Инверсия</button>
+                    <button id="outline-btn" data-tooltip="Создать контур">Контур</button>
+                    <button id="flip-h-btn" data-tooltip="Отразить по горизонтали">Отразить ↔</button>
+                    <button id="flip-v-btn" data-tooltip="Отразить по вертикали">Отразить ↕</button>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Нижняя панель: Кадры и История -->
+        <footer class="bottom-panel">
+            <div class="bottom-tabs">
+                <button class="tab-button active" data-tab="frames-panel">Кадры</button>
+                <button class="tab-button" data-tab="history-panel">История действий</button>
+            </div>
+            <div id="frames-panel" class="tab-content active">
+                <div id="frames-panel-content">
+                    <!-- Кадры будут вставлены сюда -->
+                </div>
+                <button id="add-frame-btn" data-tooltip="Добавить кадр">+</button>
+            </div>
+            <div id="history-panel" class="tab-content">
+                <ul id="history-log"></ul>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ========================= МОДАЛЬНЫЕ ОКНА ========================= -->
+    <!-- =================================================================== -->
+    
+    <!-- Модальное окно: Новый проект -->
+    <div id="new-project-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Новый проект</h2>
+            <form id="new-project-form">
+                <div class="form-group">
+                    <label for="project-template">Шаблон</label>
+                    <select id="project-template">
+                        <option value="">Без шаблона</option>
+                        <!-- Шаблоны будут вставлены сюда -->
+                    </select>
+                </div>
+                <hr style="border-color: var(--border-color); margin: 15px 0;">
+                <div class="form-group">
+                    <label for="new-project-name">Название проекта</label>
+                    <input type="text" id="new-project-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="canvas-size">Размер холста (пиксели)</label>
+                    <select id="canvas-size">
+                        <option value="16x16">16x16</option>
+                        <option value="32x32" selected>32x32</option>
+                        <option value="48x48">48x48</option>
+                        <option value="64x64">64x64</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="default-palette">Палитра по умолчанию</label>
+                    <select id="default-palette">
+                        <option value="pico8">PICO-8 (16 цветов)</option>
+                        <option value="empty">Пустая палитра</option>
+                    </select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="secondary" id="cancel-new-project">Отмена</button>
+                    <button type="submit">Создать</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Модальное окно: Переименование проекта -->
+    <div id="rename-project-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Переименовать проект</h2>
+            <form id="rename-project-form">
+                <div class="form-group">
+                    <label for="rename-project-name">Новое название</label>
+                    <input type="text" id="rename-project-name" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="secondary" id="cancel-rename-project">Отмена</button>
+                    <button type="submit">Переименовать</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Модальное окно: Сохранить как шаблон -->
+    <div id="save-template-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Сохранить как шаблон</h2>
+            <form id="save-template-form">
+                <div class="form-group">
+                    <label for="template-name">Название шаблона</label>
+                    <input type="text" id="template-name" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="secondary" id="cancel-save-template">Отмена</button>
+                    <button type="submit">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Скрытый input для импорта файлов -->
+    <input type="file" id="file-importer" class="hidden" accept=".json">
+
+
+<script>
+// Оборачиваем весь код в IIFE для изоляции области видимости
+(function() {
+    'use strict';
+
+    // ===================================================================
+    // ========================= ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ И СОСТОЯНИЕ =========================
+    // ===================================================================
+    
+    // --- DOM Элементы ---
+    const projectManagerView = document.getElementById('project-manager');
+    const editorView = document.getElementById('editor-view');
+    const projectList = document.getElementById('project-list');
+    const noProjectsMsg = document.getElementById('no-projects-msg');
+    
+    const mainCanvas = document.getElementById('main-canvas');
+    const gridCanvas = document.getElementById('grid-canvas');
+    const onionSkinCanvas = document.getElementById('onion-skin-canvas');
+    const selectionCanvas = document.getElementById('selection-canvas');
+    const previewCanvas = document.getElementById('preview-canvas');
+    const ctx = mainCanvas.getContext('2d');
+    const gridCtx = gridCanvas.getContext('2d');
+    const selectionCtx = selectionCanvas.getContext('2d');
+    const onionCtx = onionSkinCanvas.getContext('2d');
+    const previewCtx = previewCanvas.getContext('2d');
+
+    const colorPicker = document.getElementById('color-picker');
+    const paletteContainer = document.getElementById('palette-container');
+    const layerList = document.getElementById('layer-list');
+    const framesPanel = document.getElementById('frames-panel-content');
+    const historyLog = document.getElementById('history-log');
+    
+    // --- Состояние приложения ---
+    let currentProject = null;
+    let projects = [];
+    let templates = [];
+    let activeTool = 'pencil';
+    let activeColor = '#FFFFFF';
+    let zoomLevel = 15;
+    let isDrawing = false;
+    let unsavedChanges = false;
+    
+    let activeLayerIndex = 0;
+    let activeFrameIndex = 0;
+    
+    let historyStack = [];
+    let historyIndex = -1;
+    const MAX_HISTORY_STATES = 50;
+    
+    let showGrid = true;
+    let showOnionSkin = false;
+
+    // Состояние для инструмента "Выделение"
+    let selection = {
+        active: false,
+        x: 0, y: 0, w: 0, h: 0,
+        isMoving: false,
+        movingData: null,
+        startX: 0, startY: 0
+    };
+
+    // Буфер обмена для выделения
+    let clipboard = {
+        w: 0,
+        h: 0,
+        data: null
+    };
+    
+    // --- Константы ---
+    const DB_NAME = 'PixelArtEditorDB';
+    const DB_VERSION = 2; // Увеличиваем версию для добавления нового хранилища
+    const STORES = { PROJECTS: 'projects', TEMPLATES: 'templates' };
+    
+    const DEFAULT_PALETTES = {
+        pico8: [
+            '#000000', '#1D2B53', '#7E2553', '#008751',
+            '#AB5236', '#5F574F', '#C2C3C7', '#FFF1E8',
+            '#FF004D', '#FFA300', '#FFEC27', '#00E436',
+            '#29ADFF', '#83769C', '#FF77A8', '#FFCCAA'
+        ],
+        empty: []
+    };
+
+    // ===================================================================
+    // ========================= УПРАВЛЕНИЕ ХРАНИЛИЩЕМ (IndexedDB) =========================
+    // ===================================================================
+    
+    /**
+     * Менеджер базы данных. Абстрагирует работу с IndexedDB.
+     * Имеет встроенный fallback на localStorage, если IndexedDB не поддерживается.
+     */
+    const DBManager = {
+        db: null,
+        useLocalStorage: false,
+
+        init() {
+            return new Promise((resolve, reject) => {
+                if (!('indexedDB' in window)) {
+                    console.warn('IndexedDB не поддерживается. Используется localStorage.');
+                    this.useLocalStorage = true;
+                    resolve();
+                    return;
+                }
+
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onerror = (event) => {
+                    console.error('Ошибка IndexedDB:', event.target.error);
+                    console.warn('Переключение на localStorage из-за ошибки.');
+                    this.useLocalStorage = true;
+                    resolve(); // Решаем промис, чтобы приложение продолжило работу
+                };
+
+                request.onsuccess = (event) => {
+                    this.db = event.target.result;
+                    console.log('IndexedDB успешно инициализирован.');
+                    resolve();
+                };
+
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORES.PROJECTS)) {
+                        db.createObjectStore(STORES.PROJECTS, { keyPath: 'id' });
+                    }
+                    // Новое хранилище для шаблонов
+                    if (!db.objectStoreNames.contains(STORES.TEMPLATES)) {
+                        db.createObjectStore(STORES.TEMPLATES, { keyPath: 'id' });
+                    }
+                };
+            });
+        },
+
+        saveProject(projectData) {
+            return new Promise((resolve, reject) => {
+                if (this.useLocalStorage) {
+                    try {
+                        const allProjects = JSON.parse(localStorage.getItem(STORES.PROJECTS) || '{}');
+                        allProjects[projectData.id] = projectData;
+                        localStorage.setItem(STORES.PROJECTS, JSON.stringify(allProjects));
+                        resolve(projectData);
+                    } catch (e) {
+                        console.error("Ошибка сохранения в localStorage:", e);
+                        reject(e);
+                    }
+                    return;
+                }
+
+                const transaction = this.db.transaction([STORES.PROJECTS], 'readwrite');
+                const store = transaction.objectStore(STORES.PROJECTS);
+                const request = store.put(projectData);
+
+                request.onsuccess = () => resolve(projectData);
+                request.onerror = (event) => {
+                    console.error('Ошибка сохранения проекта:', event.target.error);
+                    reject(event.target.error);
+                };
+            });
+        },
+
+        getProject(id) {
+            return new Promise((resolve, reject) => {
+                if (this.useLocalStorage) {
+                    const allProjects = JSON.parse(localStorage.getItem(STORES.PROJECTS) || '{}');
+                    resolve(allProjects[id] || null);
+                    return;
+                }
+                
+                const transaction = this.db.transaction([STORES.PROJECTS], 'readonly');
+                const store = transaction.objectStore(STORES.PROJECTS);
+                const request = store.get(id);
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = (event) => reject(event.target.error);
+            });
+        },
+
+        getAllProjects() {
+            return new Promise((resolve, reject) => {
+                if (this.useLocalStorage) {
+                    const allProjects = JSON.parse(localStorage.getItem(STORES.PROJECTS) || '{}');
+                    resolve(Object.values(allProjects));
+                    return;
+                }
+                
+                const transaction = this.db.transaction([STORES.PROJECTS], 'readonly');
+                const store = transaction.objectStore(STORES.PROJECTS);
+                const request = store.getAll();
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = (event) => reject(event.target.error);
+            });
+        },
+
+        deleteProject(id) {
+            return new Promise((resolve, reject) => {
+                if (this.useLocalStorage) {
+                    const allProjects = JSON.parse(localStorage.getItem(STORES.PROJECTS) || '{}');
+                    delete allProjects[id];
+                    localStorage.setItem(STORES.PROJECTS, JSON.stringify(allProjects));
+                    resolve();
+                    return;
+                }
+
+                const transaction = this.db.transaction([STORES.PROJECTS], 'readwrite');
+                const store = transaction.objectStore(STORES.PROJECTS);
+                const request = store.delete(id);
+
+                request.onsuccess = () => resolve();
+                request.onerror = (event) => reject(event.target.error);
+            });
+        }
+    };
+
+    // Аналогичные функции для шаблонов, но проще, т.к. они меньше
+    const TemplateManager = {
+        async save(templateData) {
+            const transaction = DBManager.db.transaction([STORES.TEMPLATES], 'readwrite');
+            const store = transaction.objectStore(STORES.TEMPLATES);
+            return new Promise((resolve, reject) => {
+                const request = store.put(templateData);
+                request.onsuccess = resolve;
+                request.onerror = reject;
+            });
+        },
+        async getAll() {
+            if (!DBManager.db || !DBManager.db.objectStoreNames.contains(STORES.TEMPLATES)) {
+                return [];
+            }
+            const transaction = DBManager.db.transaction([STORES.TEMPLATES], 'readonly');
+            const store = transaction.objectStore(STORES.TEMPLATES);
+            return new Promise((resolve, reject) => {
+                const request = store.getAll();
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = reject;
+            });
+        }
+    };
+    
+    // ===================================================================
+    // ========================= УПРАВЛЕНИЕ ПРОЕКТАМИ =========================
+    // ===================================================================
+
+    async function loadAndRenderProjects() {
+        projects = await DBManager.getAllProjects();
+        templates = await TemplateManager.getAll();
+        renderProjectList();
+    }
+
+    function renderProjectList() {
+        projectList.innerHTML = '';
+        if (projects.length === 0) {
+            noProjectsMsg.classList.remove('hidden');
+            return;
+        }
+        noProjectsMsg.classList.add('hidden');
+
+        const sortOrder = document.getElementById('project-sort').value;
+        const searchTerm = document.getElementById('project-search').value.toLowerCase();
+
+        let filteredProjects = projects.filter(p => p.name.toLowerCase().includes(searchTerm));
+
+        filteredProjects.sort((a, b) => {
+            if (sortOrder === 'name-asc') {
+                return a.name.localeCompare(b.name);
+            }
+            // 'modified-desc' is default
+            return b.modifiedAt - a.modifiedAt;
+        });
+
+        filteredProjects.forEach(project => {
+            const card = document.createElement('div');
+            card.className = 'project-card';
+            card.dataset.projectId = project.id;
+
+            const lastAction = project.activityLog && project.activityLog.length > 0 
+                ? project.activityLog[0] 
+                : { description: 'Создан', timestamp: project.createdAt };
+
+            card.innerHTML = `
+                <div class="project-thumbnail">
+                    <img src="${project.thumbnail || ''}" alt="Превью проекта ${project.name}">
+                </div>
+                <div class="project-info">
+                    <h3 class="project-name">${project.name}</h3>
+                    <p class="project-meta">Изменён: ${new Date(project.modifiedAt).toLocaleString()}</p>
+                    <p class="project-last-action">Последнее: ${lastAction.description}</p>
+                </div>
+                <div class="project-actions">
+                    <button class="open-project">Открыть</button>
+                    <button class="rename-project">Переим.</button>
+                    <button class="duplicate-project">Дубл.</button>
+                    <button class="export-json-project">Экспорт</button>
+                    <button class="save-as-template">Шаблон</button>
+                    <button class="delete-project" style="background-color: var(--danger-color);">Удалить</button>
+                </div>
+            `;
+            projectList.appendChild(card);
+        });
+    }
+
+    function handleNewProject(e) {
+        e.preventDefault();
+        const name = document.getElementById('new-project-name').value;
+        const size = document.getElementById('canvas-size').value.split('x');
+        const paletteOption = document.getElementById('default-palette').value;
+        const templateId = document.getElementById('project-template').value;
+
+        if (!name) {
+            alert('Название проекта не может быть пустым.');
+            return;
+        }
+
+        let projectWidth = parseInt(size[0], 10);
+        let projectHeight = parseInt(size[1], 10);
+        let projectPalette = [...DEFAULT_PALETTES[paletteOption]];
+
+        if (templateId) {
+            const template = templates.find(t => t.id === templateId);
+            if (template) {
+                projectWidth = template.width;
+                projectHeight = template.height;
+                projectPalette = [...template.palette];
+            }
+        }
+
+        const newProject = {
+            id: `proj_${Date.now()}`,
+            name: name,
+            width: projectWidth,
+            height: projectHeight,
+            createdAt: Date.now(),
+            modifiedAt: Date.now(),
+            palette: projectPalette,
+            frames: [
+                {
+                    layers: [
+                        {
+                            name: 'Слой 1',
+                            visible: true,
+                            data: new Uint32Array(projectWidth * projectHeight)
+                        }
+                    ]
+                }
+            ],
+            activityLog: [],
+            fps: 12,
+            thumbnail: ''
+        };
+
+        openProject(newProject);
+        closeModal('new-project-modal');
+        document.getElementById('new-project-form').reset();
+    }
+    
+    let marchingAntsInterval = null;
+    function clearSelection() {
+        selection.active = false;
+        selection.isMoving = false;
+        selection.w = 0;
+        selection.h = 0;
+        if (marchingAntsInterval) clearInterval(marchingAntsInterval);
+        marchingAntsInterval = null;
+        if(selectionCtx) clearCanvas(selectionCtx);
+        if(mainCanvas) mainCanvas.style.cursor = 'crosshair';
+    }
+
+    async function openProject(project) {
+        currentProject = project;
+        
+        clearSelection();
+        // Глубокое копирование для истории
+        historyStack = [];
+        historyIndex = -1;
+        
+        activeFrameIndex = 0;
+        activeLayerIndex = 0;
+        
+        // Настройка UI редактора
+        document.getElementById('project-title').textContent = currentProject.name;
+        document.getElementById('fps-slider').value = currentProject.fps;
+        document.getElementById('fps-value').textContent = currentProject.fps;
+        
+        setupCanvas();
+        renderPalette();
+        renderLayers();
+        renderFrames();
+        updateActivePaletteColor(); // Обновляем отображение цвета
+        
+        // Сохраняем начальное состояние
+        addHistoryState('Проект открыт');
+        
+        // Переключаем экраны
+        projectManagerView.style.display = 'none';
+        editorView.style.display = 'flex';
+        
+        // Полная перерисовка
+        fullRender();
+        setUnsavedChanges(false); // Сбрасываем флаг при открытии
+    }
+    
+    async function saveCurrentProject(logMessage = 'Проект сохранён') {
+        if (!currentProject) return;
+        
+        // Обновляем миниатюру перед сохранением
+        currentProject.thumbnail = await generateThumbnail();
+        currentProject.modifiedAt = Date.now();
+        
+        // Клонируем проект для сохранения, чтобы избежать проблем с циклическими ссылками
+        // и не хранить временные данные (например, canvas элементы)
+        const projectToSave = JSON.parse(JSON.stringify(currentProject));
+        
+        await DBManager.saveProject(projectToSave);
+        logAction(logMessage, 'save');
+        setUnsavedChanges(false);
+        console.log(`Проект "${currentProject.name}" сохранён.`);
+    }
+
+    function handleProjectListClick(e) {
+        const card = e.target.closest('.project-card');
+        if (!card) return;
+        
+        const projectId = card.dataset.projectId;
+        
+        if (e.target.matches('.open-project, .project-thumbnail')) {
+            DBManager.getProject(projectId).then(openProject);
+        } else if (e.target.matches('.rename-project')) {
+            const project = projects.find(p => p.id === projectId);
+            const modal = document.getElementById('rename-project-modal');
+            const input = document.getElementById('rename-project-name');
+            input.value = project.name;
+            modal.dataset.projectId = projectId;
+            showModal('rename-project-modal');
+        } else if (e.target.matches('.duplicate-project')) {
+            duplicateProject(projectId);
+        } else if (e.target.matches('.export-json-project')) {
+            exportProjectAsJson(projectId);
+        } else if (e.target.matches('.save-as-template')) {
+            const project = projects.find(p => p.id === projectId);
+            const modal = document.getElementById('save-template-modal');
+            const input = document.getElementById('template-name');
+            input.value = `${project.name} Template`;
+            modal.dataset.projectId = projectId;
+            showModal('save-template-modal');
+        } else if (e.target.matches('.delete-project')) {
+            if (confirm(`Вы уверены, что хотите удалить проект "${projects.find(p => p.id === projectId).name}"? Это действие необратимо.`)) {
+                deleteProject(projectId);
+            }
+        }
+    }
+    
+    async function duplicateProject(projectId) {
+        const originalProject = await DBManager.getProject(projectId);
+        const newProject = JSON.parse(JSON.stringify(originalProject)); // Глубокое копирование
+        
+        newProject.id = `proj_${Date.now()}`;
+        newProject.name = `${originalProject.name} (копия)`;
+        newProject.createdAt = Date.now();
+        newProject.modifiedAt = Date.now();
+        
+        await DBManager.saveProject(newProject);
+        await loadAndRenderProjects();
+    }
+    
+    async function deleteProject(projectId) {
+        await DBManager.deleteProject(projectId);
+        await loadAndRenderProjects();
+    }
+    
+    function handleRenameProject(e) {
+        e.preventDefault();
+        const modal = document.getElementById('rename-project-modal');
+        const projectId = modal.dataset.projectId;
+        const newName = document.getElementById('rename-project-name').value;
+        
+        if (!newName) {
+            alert('Название не может быть пустым.');
+            return;
+        }
+        
+        const project = projects.find(p => p.id === projectId);
+        project.name = newName;
+        project.modifiedAt = Date.now();
+        
+        DBManager.saveProject(project).then(() => {
+            loadAndRenderProjects();
+            closeModal('rename-project-modal');
+        });
+    }
+
+    function exportProjectAsJson(projectId) {
+        DBManager.getProject(projectId).then(project => {
+            const jsonString = JSON.stringify(project, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${project.name.replace(/[^a-z0-9]/gi, '_')}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+    }
+
+    function importProjectFromJson() {
+        const fileInput = document.getElementById('file-importer');
+        fileInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const projectData = JSON.parse(event.target.result);
+                    // Простая валидация
+                    if (projectData.id && projectData.name && projectData.width) {
+                        // Если проект с таким ID уже есть, генерируем новый
+                        const existing = await DBManager.getProject(projectData.id);
+                        if (existing) {
+                            projectData.id = `proj_${Date.now()}`;
+                            projectData.name = `${projectData.name} (импорт)`;
+                        }
+                        projectData.modifiedAt = Date.now();
+                        await DBManager.saveProject(projectData);
+                        await loadAndRenderProjects();
+                        alert(`Проект "${projectData.name}" успешно импортирован.`);
+                    } else {
+                        throw new Error('Неверный формат файла проекта.');
+                    }
+                } catch (err) {
+                    alert('Ошибка при импорте файла: ' + err.message);
+                }
+            };
+            reader.readAsText(file);
+            fileInput.value = ''; // Сбрасываем input
+        };
+        fileInput.click();
+    }
+
+    // ===================================================================
+    // ========================= ЛОГИКА РЕДАКТОРА =========================
+    // ===================================================================
+
+    function setupCanvas() {
+        const { width, height } = currentProject;
+        
+        mainCanvas.width = width;
+        mainCanvas.height = height;
+        gridCanvas.width = width;
+        gridCanvas.height = height;
+        onionSkinCanvas.width = width;
+        onionSkinCanvas.height = height;
+        
+        ctx.imageSmoothingEnabled = false;
+        previewCtx.imageSmoothingEnabled = false;
+        onionCtx.imageSmoothingEnabled = false;
+        
+        // Масштабирование контейнера холста
+        const container = document.getElementById('canvas-container');
+        container.style.width = `${width * zoomLevel}px`;
+        container.style.height = `${height * zoomLevel}px`;
+    }
+
+    function fullRender() {
+        if (!currentProject) return;
+        
+        clearCanvas(ctx);
+        
+        // Рендерим все видимые слои текущего кадра
+        const frame = currentProject.frames[activeFrameIndex];
+        frame.layers.forEach(layer => {
+            if (layer.visible) {
+                renderLayerToContext(ctx, layer);
+            }
+        });
+        
+        renderGrid();
+        renderOnionSkin();
+        renderPreview();
+    }
+    
+    function renderLayerToContext(targetCtx, layer) {
+        const { width, height } = currentProject;
+        const imageData = targetCtx.createImageData(width, height);
+        const buffer = new Uint32Array(imageData.data.buffer);
+        
+        // Копируем данные слоя в буфер imageData
+        // Это самый быстрый способ отрисовать данные из нашего массива
+        buffer.set(layer.data);
+        
+        targetCtx.putImageData(imageData, 0, 0);
+    }
+
+    function renderGrid() {
+        clearCanvas(gridCtx);
+        if (!showGrid || zoomLevel < 5) return;
+
+        const { width, height } = gridCanvas;
+        gridCtx.strokeStyle = 'var(--pixel-grid-color)';
+        gridCtx.lineWidth = 1 / zoomLevel;
+
+        for (let x = 0; x <= width; x++) {
+            gridCtx.beginPath();
+            gridCtx.moveTo(x, 0);
+            gridCtx.lineTo(x, height);
+            gridCtx.stroke();
+        }
+        for (let y = 0; y <= height; y++) {
+            gridCtx.beginPath();
+            gridCtx.moveTo(0, y);
+            gridCtx.lineTo(width, y);
+            gridCtx.stroke();
+        }
+    }
+    
+    function renderOnionSkin() {
+        clearCanvas(onionCtx);
+        if (!showOnionSkin || activeFrameIndex === 0) return;
+        
+        const prevFrame = currentProject.frames[activeFrameIndex - 1];
+        prevFrame.layers.forEach(layer => {
+            if (layer.visible) {
+                renderLayerToContext(onionCtx, layer);
+            }
+        });
+    }
+    
+    function renderPreview() {
+        const { width, height } = currentProject;
+        previewCanvas.width = width;
+        previewCanvas.height = height;
+        clearCanvas(previewCtx);
+        
+        // Создаем временный холст для слияния слоев
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = width;
+        tempCanvas.height = height;
+        const tempCtx = tempCanvas.getContext('2d');
+        
+        const frame = currentProject.frames[activeFrameIndex];
+        frame.layers.forEach(layer => {
+            if (layer.visible) {
+                renderLayerToContext(tempCtx, layer);
+            }
+        });
+        
+        previewCtx.drawImage(tempCanvas, 0, 0);
+    }
+    
+    function clearCanvas(context) {
+        context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+    }
+
+    // --- Управление слоями, кадрами, палитрой ---
+    
+    function renderLayers() {
+        layerList.innerHTML = '';
+        const layers = currentProject.frames[activeFrameIndex].layers;
+        layers.slice().reverse().forEach((layer, i) => {
+            const index = layers.length - 1 - i;
+            const li = document.createElement('li');
+            li.className = 'layer-item';
+            li.dataset.layerIndex = index;
+            li.draggable = true; // Для Drag-and-Drop
+            if (layer.opacity !== undefined) {
+                li.style.opacity = layer.opacity;
+            }
+
+            if (index === activeLayerIndex) {
+                li.classList.add('active');
+            }
+            
+            const eyeIcon = layer.visible 
+                ? `<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWV5ZSI+PHBhdGggZD0iTTIgMTJzMy03IDEwLTcgMTAgNyAxMCA3LTMgNy0xMCA3LTEwLTctMTAtN1oiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIzIi8+PC9zdmc+">`
+                : `<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWV5ZS1vZmYiPjxwYXRoIGQ9Ik05LjkwOCA5LjkwOGE0IDQgMCAwIDEgNS4xODQgNS4xODQiLz48cGF0aCBkPSJNMTEuODYgMTEuODZhNyA3IDAgMCAxIDguMjQtOC4yNGwzIDNhNyA3IDAgMCAxLTguMjQgOC4yNFoiLz48cGF0aCBkPSJNMjEgMTdjLTMuMTggNC4zLTcuMTYgNy0xMiA3LTMuMTgtNC4zLTcuMTYtNy0xMi03Ii8+PC9zdmc+">`;
+
+            li.innerHTML = `
+                <span class="layer-visibility">${eyeIcon}</span>
+                <span class="layer-name">${layer.name}</span>
+            `;
+            layerList.appendChild(li);
+        });
+
+        // Обновляем слайдер прозрачности
+        const activeLayer = layers[activeLayerIndex];
+        document.getElementById('layer-opacity-slider').value = (activeLayer.opacity ?? 1) * 100;
+        document.getElementById('layer-opacity-value').textContent = `${Math.round((activeLayer.opacity ?? 1) * 100)}%`;
+    }
+    
+    function renderFrames() {
+        framesPanel.innerHTML = '';
+        currentProject.frames.forEach((frame, index) => {
+            const frameDiv = document.createElement('div');
+            frameDiv.className = 'frame';
+            if (index === activeFrameIndex) {
+                frameDiv.classList.add('active');
+            }
+            frameDiv.dataset.frameIndex = index;
+            frameDiv.draggable = true; // Для Drag-and-Drop
+            
+            const frameCanvas = document.createElement('canvas');
+            frameCanvas.width = currentProject.width;
+            frameCanvas.height = currentProject.height;
+            const frameCtx = frameCanvas.getContext('2d');
+            frameCtx.imageSmoothingEnabled = false;
+            
+            // Рендерим превью кадра
+            frame.layers.forEach(layer => {
+                if (layer.visible) {
+                    renderLayerToContext(frameCtx, layer);
+                }
+            });
+            
+            frameDiv.innerHTML = `
+                <span class="frame-number">${index + 1}</span>
+                <div class="frame-actions">
+                    <button class="duplicate-frame-btn" data-tooltip="Дублировать">D</button>
+                    <button class="delete-frame-btn" data-tooltip="Удалить">X</button>
+                </div>
+            `;
+            frameDiv.prepend(frameCanvas);
+            framesPanel.appendChild(frameDiv);
+        });
+    }
+    
+    function renderPalette() {
+        paletteContainer.innerHTML = '';
+        currentProject.palette.forEach(color => {
+            const colorDiv = document.createElement('div');
+            colorDiv.className = 'palette-color';
+            colorDiv.style.backgroundColor = color;
+            colorDiv.dataset.color = color;
+            if (color.toLowerCase() === activeColor.toLowerCase()) {
+                colorDiv.classList.add('active');
+            }
+            paletteContainer.appendChild(colorDiv);
+        });
+    }
+
+    function addLayer() {
+        const layers = currentProject.frames[activeFrameIndex].layers;
+        const newLayer = {
+            name: `Слой ${layers.length + 1}`,
+            visible: true,
+            opacity: 1,
+            data: new Uint32Array(currentProject.width * currentProject.height)
+        };
+        layers.push(newLayer);
+        activeLayerIndex = layers.length - 1;
+        
+        addHistoryState('Добавлен слой');
+        renderLayers();
+        fullRender();
+    }
+    
+    function removeLayer() {
+        const layers = currentProject.frames[activeFrameIndex].layers;
+        if (layers.length <= 1) {
+            alert('Нельзя удалить последний слой.');
+            return;
+        }
+        layers.splice(activeLayerIndex, 1);
+        if (activeLayerIndex >= layers.length) {
+            activeLayerIndex = layers.length - 1;
+        }
+        
+        addHistoryState('Удалён слой');
+        renderLayers();
+        fullRender();
+    }
+    
+    function moveLayer(direction) {
+        const layers = currentProject.frames[activeFrameIndex].layers;
+        if (direction === 'up' && activeLayerIndex < layers.length - 1) {
+            [layers[activeLayerIndex], layers[activeLayerIndex + 1]] = [layers[activeLayerIndex + 1], layers[activeLayerIndex]];
+            activeLayerIndex++;
+        } else if (direction === 'down' && activeLayerIndex > 0) {
+            [layers[activeLayerIndex], layers[activeLayerIndex - 1]] = [layers[activeLayerIndex - 1], layers[activeLayerIndex]];
+            activeLayerIndex--;
+        } else {
+            return;
+        }
+        addHistoryState('Слой перемещён');
+        renderLayers();
+        fullRender();
+    }
+    
+    function addFrame() {
+        const newFrame = JSON.parse(JSON.stringify(currentProject.frames[activeFrameIndex]));
+        currentProject.frames.push(newFrame);
+        activeFrameIndex = currentProject.frames.length - 1;
+        
+        addHistoryState('Добавлен кадр');
+        renderFrames();
+        renderLayers();
+        fullRender();
+    }
+    
+    function duplicateFrame(index) {
+        const frameToCopy = JSON.parse(JSON.stringify(currentProject.frames[index]));
+        currentProject.frames.splice(index + 1, 0, frameToCopy);
+        activeFrameIndex = index + 1;
+        
+        addHistoryState('Кадр дублирован');
+        renderFrames();
+        renderLayers();
+        fullRender();
+    }
+    
+    function deleteFrame(index) {
+        if (currentProject.frames.length <= 1) {
+            alert('Нельзя удалить последний кадр.');
+            return;
+        }
+        currentProject.frames.splice(index, 1);
+        if (activeFrameIndex >= currentProject.frames.length) {
+            activeFrameIndex = currentProject.frames.length - 1;
+        }
+        
+        addHistoryState('Кадр удалён');
+        renderFrames();
+        renderLayers();
+        fullRender();
+    }
+
+    // --- Инструменты рисования ---
+    
+    function handleCanvasMouseDown(e) {
+        isDrawing = true;
+        const { x, y } = getCanvasCoords(e);
+
+        if (activeTool === 'select') {
+            handleSelectionMouseDown(x, y);
+            return;
+        }
+        
+        // Начало для инструментов типа "линия" или "прямоугольник"
+        if (activeTool === 'line' || activeTool === 'rect') {
+            // Сохраняем начальное состояние для предпросмотра
+            this.startPos = { x, y };
+            this.tempCanvas = document.createElement('canvas');
+            this.tempCanvas.width = mainCanvas.width;
+            this.tempCanvas.height = mainCanvas.height;
+            this.tempCtx = this.tempCanvas.getContext('2d');
+            this.tempCtx.drawImage(mainCanvas, 0, 0);
+        } else {
+            draw(x, y);
+        }
+    }
+
+    function handleCanvasMouseMove(e) {
+        if (!isDrawing) return;
+        const { x, y } = getCanvasCoords(e);
+        
+        if (activeTool === 'select') {
+            handleSelectionMouseMove(x, y);
+            return;
+        }
+
+        if (activeTool === 'line' || activeTool === 'rect') {
+            // Рисуем на временном холсте для предпросмотра
+            ctx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+            ctx.drawImage(this.tempCanvas, 0, 0);
+            
+            const color = hexToRgbaInt(activeColor);
+            if (activeTool === 'line') {
+                drawLine(this.startPos.x, this.startPos.y, x, y, (px, py) => drawPixelOnContext(ctx, px, py, color));
+            } else if (activeTool === 'rect') {
+                drawRect(this.startPos.x, this.startPos.y, x, y, (px, py) => drawPixelOnContext(ctx, px, py, color));
+            }
+        } else {
+            draw(x, y);
+        }
+    }
+
+    function handleCanvasMouseUp(e) {
+        if (!isDrawing) return;
+        isDrawing = false;
+        const { x, y } = getCanvasCoords(e);
+
+        if (activeTool === 'select') {
+            handleSelectionMouseUp(x, y);
+            return;
+        }
+
+        const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+        const color = hexToRgbaInt(activeColor);
+        const eraseColor = 0; // Прозрачный
+
+        if (activeTool === 'line') {
+            drawLine(this.startPos.x, this.startPos.y, x, y, (px, py) => {
+                const index = py * currentProject.width + px;
+                layer.data[index] = color;
+            });
+            addHistoryState('Нарисована линия');
+        } else if (activeTool === 'rect') {
+            drawRect(this.startPos.x, this.startPos.y, x, y, (px, py) => {
+                const index = py * currentProject.width + px;
+                layer.data[index] = color;
+            });
+            addHistoryState('Нарисован прямоугольник');
+        } else {
+            // Для карандаша и ластика история добавляется в конце "мазка"
+            addHistoryState(activeTool === 'pencil' ? 'Рисование' : 'Стирание');
+        }
+        
+        this.startPos = null;
+        this.tempCanvas = null;
+        this.tempCtx = null;
+        
+        fullRender();
+    }
+    
+    function draw(x, y) {
+        const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+        if (!layer || !layer.visible) return;
+        
+        const { width } = currentProject;
+        const index = y * width + x;
+        const color = hexToRgbaInt(activeColor);
+        const eraseColor = 0; // Прозрачный
+        
+        switch (activeTool) {
+            case 'pencil':
+                if (layer.data[index] !== color) {
+                    layer.data[index] = color;
+                    drawPixelOnContext(ctx, x, y, color);
+                    setUnsavedChanges(true);
+                }
+                break;
+            case 'eraser':
+                if (layer.data[index] !== eraseColor) {
+                    layer.data[index] = eraseColor;
+                    ctx.clearRect(x, y, 1, 1);
+                    setUnsavedChanges(true);
+                }
+                break;
+            case 'fill':
+                fill(x, y, layer);
+                // История добавляется внутри fill
+                break;
+            case 'picker':
+                const pickedColor = layer.data[index];
+                activeColor = rgbaIntToHex(pickedColor);
+                colorPicker.value = activeColor;
+                updateActivePaletteColor();
+                break;
+            case 'replace-color':
+                replaceColor(x, y, layer);
+                // История добавляется внутри replaceColor
+                break;
+        }
+        
+        if (activeTool !== 'picker') {
+            renderPreview();
+        }
+    }
+    
+    function drawPixelOnContext(targetCtx, x, y, colorInt) {
+        const [r, g, b, a] = rgbaIntToComponents(colorInt);
+        targetCtx.fillStyle = `rgba(${r},${g},${b},${a/255})`;
+        targetCtx.clearRect(x, y, 1, 1); // Очищаем, если там был другой цвет
+        targetCtx.fillRect(x, y, 1, 1);
+    }
+    
+    function fill(startX, startY, layer) {
+        const { width, height } = currentProject;
+        const targetColor = layer.data[startY * width + startX];
+        const fillColor = hexToRgbaInt(activeColor);
+
+        if (targetColor === fillColor) return;
+
+        const stack = [[startX, startY]];
+        
+        while (stack.length) {
+            const [x, y] = stack.pop();
+            const index = y * width + x;
+
+            if (layer.data[index] === targetColor) {
+                layer.data[index] = fillColor;
+
+                if (x > 0) stack.push([x - 1, y]);
+                if (x < width - 1) stack.push([x + 1, y]);
+                if (y > 0) stack.push([x, y - 1]);
+                if (y < height - 1) stack.push([x, y + 1]);
+            }
+        }
+        
+        addHistoryState('Заливка');
+        fullRender();
+    }
+    
+    // Алгоритм Брезенхэма для линий
+    function drawLine(x0, y0, x1, y1, plot) {
+        const dx = Math.abs(x1 - x0);
+        const dy = -Math.abs(y1 - y0);
+        const sx = x0 < x1 ? 1 : -1;
+        const sy = y0 < y1 ? 1 : -1;
+        let err = dx + dy;
+
+        while (true) {
+            plot(x0, y0);
+            if (x0 === x1 && y0 === y1) break;
+            let e2 = 2 * err;
+            if (e2 >= dy) {
+                err += dy;
+                x0 += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+    }
+    
+    function drawRect(x0, y0, x1, y1, plot) {
+        const minX = Math.min(x0, x1);
+        const maxX = Math.max(x0, x1);
+        const minY = Math.min(y0, y1);
+        const maxY = Math.max(y0, y1);
+        
+        for (let x = minX; x <= maxX; x++) {
+            plot(x, minY);
+            plot(x, maxY);
+        }
+        for (let y = minY + 1; y < maxY; y++) {
+            plot(minX, y);
+            plot(maxX, y);
+        }
+    }
+
+    // --- Инструмент "Выделение" ---
+
+    function handleSelectionMouseDown(x, y) {
+        if (selection.active && x >= selection.x && x < selection.x + selection.w && y >= selection.y && y < selection.y + selection.h) {
+            // Начало перемещения
+            selection.isMoving = true;
+            selection.startX = x;
+            selection.startY = y;
+            
+            // Копируем выделенную область
+            const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+            selection.movingData = new Uint32Array(selection.w * selection.h);
+            for (let i = 0; i < selection.h; i++) {
+                for (let j = 0; j < selection.w; j++) {
+                    const fromIndex = (selection.y + i) * currentProject.width + (selection.x + j);
+                    const toIndex = i * selection.w + j;
+                    selection.movingData[toIndex] = layer.data[fromIndex];
+                    layer.data[fromIndex] = 0; // Очищаем исходную область
+                }
+            }
+            fullRender(); // Обновляем холст, чтобы стереть исходное изображение
+        } else {
+            // Начало нового выделения
+            clearSelection();
+            selection.startX = x;
+            selection.startY = y;
+        }
+    }
+
+    function handleSelectionMouseMove(x, y) {
+        if (selection.isMoving) {
+            // Перемещаем выделение
+            const dx = x - selection.startX;
+            const dy = y - selection.startY;
+            
+            // Обновляем холст, чтобы показать перемещаемое изображение
+            fullRender(); // Восстанавливаем фон
+            const tempImageData = selectionCtx.createImageData(selection.w, selection.h);
+            new Uint32Array(tempImageData.data.buffer).set(selection.movingData);
+            ctx.putImageData(tempImageData, selection.x + dx, selection.y + dy);
+
+        } else {
+            // Рисуем рамку выделения
+            const rectX = Math.min(x, selection.startX);
+            const rectY = Math.min(y, selection.startY);
+            const rectW = Math.abs(x - selection.startX) + 1;
+            const rectH = Math.abs(y - selection.startY) + 1;
+            
+            selection.x = rectX;
+            selection.y = rectY;
+            selection.w = rectW;
+            selection.h = rectH;
+
+            drawSelectionOutline();
+        }
+    }
+
+    function handleSelectionMouseUp(x, y) {
+        if (selection.isMoving) {
+            // Завершение перемещения
+            const dx = x - selection.startX;
+            const dy = y - selection.startY;
+            const newX = selection.x + dx;
+            const newY = selection.y + dy;
+
+            const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+            // Вставляем данные на новое место
+            for (let i = 0; i < selection.h; i++) {
+                for (let j = 0; j < selection.w; j++) {
+                    const fromIndex = i * selection.w + j;
+                    const toIndex = (newY + i) * currentProject.width + (newX + j);
+                    if (newX + j < currentProject.width && newY + i < currentProject.height) {
+                       layer.data[toIndex] = selection.movingData[fromIndex];
+                    }
+                }
+            }
+            
+            selection.x = newX;
+            selection.y = newY;
+            addHistoryState('Перемещение выделения');
+            fullRender();
+
+        } else {
+            // Завершение выделения
+            selection.active = (selection.w > 1 || selection.h > 1);
+        }
+        
+        selection.isMoving = false;
+        selection.movingData = null;
+        
+        if (selection.active) {
+            mainCanvas.style.cursor = 'move';
+            startMarchingAnts();
+        } else {
+            clearSelection();
+        }
+    }
+
+    function startMarchingAnts() {
+        if (marchingAntsInterval) clearInterval(marchingAntsInterval);
+        let offset = 0;
+        marchingAntsInterval = setInterval(() => {
+            offset = (offset + 1) % 8;
+            drawSelectionOutline(offset);
+        }, 100);
+    }
+
+    function drawSelectionOutline(offset = 0) {
+        clearCanvas(selectionCtx);
+        if (!selection.active && !isDrawing) return;
+
+        selectionCtx.save();
+        selectionCtx.strokeStyle = '#fff';
+        selectionCtx.lineWidth = 1 / zoomLevel;
+        selectionCtx.setLineDash([4 / zoomLevel, 4 / zoomLevel]);
+        selectionCtx.lineDashOffset = -offset / zoomLevel;
+        selectionCtx.strokeRect(selection.x, selection.y, selection.w, selection.h);
+        
+        selectionCtx.strokeStyle = '#000';
+        selectionCtx.lineDashOffset = (4 - offset) / zoomLevel;
+        selectionCtx.strokeRect(selection.x, selection.y, selection.w, selection.h);
+        selectionCtx.restore();
+    }
+
+    function setLayerOpacity(opacity) {
+        const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+        if (layer) {
+            layer.opacity = opacity;
+            // Для визуального эффекта в реальном времени, нужно перерисовать холст
+            // с учетом новой прозрачности. Это потребует изменения fullRender
+            // или применения opacity к canvas слоя.
+            // Пока просто сохраняем и перерисовываем.
+            addHistoryState('Изменена прозрачность слоя');
+            fullRender();
+        }
+    }
+
+    // --- История (Undo/Redo) ---
+    
+    function addHistoryState(description) {
+        // Удаляем все будущие состояния, если мы откатились назад и сделали новое действие
+        if (historyIndex < historyStack.length - 1) {
+            historyStack.splice(historyIndex + 1);
+        }
+
+        // Глубокое копирование текущего состояния кадров
+        const state = JSON.parse(JSON.stringify(currentProject.frames));
+        
+        historyStack.push(state);
+        
+        // Ограничиваем размер истории
+        if (historyStack.length > MAX_HISTORY_STATES) {
+            historyStack.shift();
+        }
+        
+        historyIndex = historyStack.length - 1;
+        
+        updateUndoRedoButtons();
+        logAction(description, 'edit');
+        setUnsavedChanges(true);
+    }
+
+    function undo() {
+        if (historyIndex > 0) {
+            historyIndex--;
+            restoreHistoryState();
+            logAction('Отмена', 'system');
+        }
+    }
+
+    function redo() {
+        if (historyIndex < historyStack.length - 1) {
+            historyIndex++;
+            restoreHistoryState();
+            logAction('Повтор', 'system');
+        }
+    }
+    
+    function restoreHistoryState() {
+        const state = JSON.parse(JSON.stringify(historyStack[historyIndex]));
+        currentProject.frames = state;
+        
+        // Проверяем, что активные индексы не выходят за пределы
+        if (activeFrameIndex >= currentProject.frames.length) {
+            activeFrameIndex = currentProject.frames.length - 1;
+            if (activeFrameIndex < 0) activeFrameIndex = 0;
+        }
+        if (activeLayerIndex >= currentProject.frames[activeFrameIndex].layers.length) {
+            activeLayerIndex = currentProject.frames[activeFrameIndex].layers.length - 1;
+        }
+        
+        // Преобразуем массивы обратно в Uint32Array
+        currentProject.frames.forEach(frame => {
+            frame.layers.forEach(layer => {
+                layer.data = new Uint32Array(Object.values(layer.data));
+            });
+        });
+        
+        updateUndoRedoButtons();
+        setUnsavedChanges(true);
+        
+        // Полная перерисовка интерфейса
+        renderLayers();
+        renderFrames();
+        fullRender();
+    }
+
+    function updateUndoRedoButtons() {
+        document.getElementById('undo-btn').disabled = historyIndex <= 0;
+        document.getElementById('redo-btn').disabled = historyIndex >= historyStack.length - 1;
+    }
+    
+    // --- Вспомогательные функции ---
+    
+    function getCanvasCoords(e) {
+        const rect = mainCanvas.getBoundingClientRect();
+        const scaleX = rect.width / mainCanvas.width;
+        const scaleY = rect.height / mainCanvas.height;
+        const x = Math.floor((e.clientX - rect.left) / scaleX);
+        const y = Math.floor((e.clientY - rect.top) / scaleY);
+        return { x, y };
+    }
+    
+    function hexToRgbaInt(hex) {
+        hex = hex.replace('#', '');
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+        // ABGR format for little-endian systems
+        return (255 << 24) | (b << 16) | (g << 8) | r;
+    }
+    
+    function rgbaIntToComponents(int) {
+        const r = int & 0xff;
+        const g = (int >> 8) & 0xff;
+        const b = (int >> 16) & 0xff;
+        const a = (int >> 24) & 0xff;
+        return [r, g, b, a];
+    }
+
+    function rgbaIntToHex(int) {
+        if (int === 0) return '#000000'; // Прозрачный цвет для пипетки будет черным
+        const [r, g, b, a] = rgbaIntToComponents(int);
+        if (a === 0) return '#000000';
+        const toHex = c => ('0' + c.toString(16)).slice(-2);
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+    }
+    
+    function setUnsavedChanges(isUnsaved) {
+        unsavedChanges = isUnsaved;
+        document.getElementById('unsaved-indicator').style.display = isUnsaved ? 'inline' : 'none';
+    }
+    
+    function logAction(description, type = 'edit') {
+        const logEntry = {
+            description,
+            type,
+            timestamp: Date.now()
+        };
+        
+        if (!currentProject.activityLog) {
+            currentProject.activityLog = [];
+        }
+        
+        currentProject.activityLog.unshift(logEntry);
+        if (currentProject.activityLog.length > 20) {
+            currentProject.activityLog.pop();
+        }
+        
+        renderHistoryLog();
+    }
+    
+    function renderHistoryLog() {
+        historyLog.innerHTML = '';
+        currentProject.activityLog.slice(0, 5).forEach(entry => {
+            const li = document.createElement('li');
+            li.textContent = `${new Date(entry.timestamp).toLocaleTimeString()}: ${entry.description}`;
+            historyLog.appendChild(li);
+        });
+    }
+    
+    function showModal(id) {
+        document.getElementById(id).style.display = 'flex';
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+    
+    function updateActivePaletteColor() {
+        const colors = paletteContainer.querySelectorAll('.palette-color');
+        colors.forEach(c => {
+            if (c.dataset.color.toLowerCase() === activeColor.toLowerCase()) {
+                c.classList.add('active');
+            } else {
+                c.classList.remove('active');
+            }
+        });
+        
+        // Обновляем hex-поле и отображение цвета
+        const hexInput = document.getElementById('color-hex-input');
+        const colorDisplay = document.getElementById('current-color-display');
+        if (hexInput) {
+            hexInput.value = activeColor.toUpperCase();
+        }
+        if (colorDisplay) {
+            colorDisplay.style.backgroundColor = activeColor;
+            colorDisplay.textContent = activeColor.toUpperCase();
+            // Определяем, светлый или темный цвет, для контрастности текста
+            const rgb = hexToRgb(activeColor);
+            const brightness = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+            colorDisplay.style.color = brightness > 128 ? '#000000' : '#FFFFFF';
+        }
+    }
+    
+    function hexToRgb(hex) {
+        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return result ? {
+            r: parseInt(result[1], 16),
+            g: parseInt(result[2], 16),
+            b: parseInt(result[3], 16)
+        } : { r: 255, g: 255, b: 255 };
+    }
+    
+    function isValidHexColor(hex) {
+        return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(hex);
+    }
+    
+    async function generateThumbnail() {
+        const { width, height } = currentProject;
+        const thumbCanvas = document.createElement('canvas');
+        thumbCanvas.width = width;
+        thumbCanvas.height = height;
+        const thumbCtx = thumbCanvas.getContext('2d');
+        
+        // Рендерим текущий кадр на временный холст
+        const frame = currentProject.frames[activeFrameIndex];
+        frame.layers.forEach(layer => {
+            if (layer.visible) {
+                renderLayerToContext(thumbCtx, layer);
+            }
+        });
+        
+        return thumbCanvas.toDataURL('image/png');
+    }
+    
+    // --- Эффекты ---
+    
+    function invertLayerColors() {
+        const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+        for (let i = 0; i < layer.data.length; i++) {
+            const color = layer.data[i];
+            if (color !== 0) { // Не инвертируем прозрачные пиксели
+                const [r, g, b, a] = rgbaIntToComponents(color);
+                const ir = 255 - r;
+                const ig = 255 - g;
+                const ib = 255 - b;
+                layer.data[i] = (a << 24) | (ib << 16) | (ig << 8) | ir;
+            }
+        }
+        addHistoryState('Инверсия цветов');
+        fullRender();
+    }
+    
+    function outlineLayer() {
+        const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+        const { width, height } = currentProject;
+        const outlineColor = hexToRgbaInt(activeColor);
+        const originalData = new Uint32Array(layer.data);
+        
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const index = y * width + x;
+                if (originalData[index] === 0) { // Если пиксель прозрачный
+                    // Проверяем соседей
+                    const neighbors = [
+                        (y > 0) && originalData[index - width], // top
+                        (y < height - 1) && originalData[index + width], // bottom
+                        (x > 0) && originalData[index - 1], // left
+                        (x < width - 1) && originalData[index + 1] // right
+                    ];
+                    if (neighbors.some(n => n !== 0 && n !== undefined)) {
+                        layer.data[index] = outlineColor;
+                    }
+                }
+            }
+        }
+        addHistoryState('Создан контур');
+        fullRender();
+    }
+
+    function replaceColor(x, y, layer) {
+        const { width, height } = currentProject;
+        const targetColor = layer.data[y * width + x];
+        const newColor = hexToRgbaInt(activeColor);
+
+        if (targetColor === newColor) return;
+
+        for (let i = 0; i < layer.data.length; i++) {
+            if (layer.data[i] === targetColor) {
+                layer.data[i] = newColor;
+            }
+        }
+        addHistoryState('Замена цвета');
+        fullRender();
+    }
+
+    function flipLayer(direction) {
+        const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+        const { width, height } = currentProject;
+        const newData = new Uint32Array(layer.data.length);
+
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const fromIndex = y * width + x;
+                let toIndex;
+
+                if (direction === 'horizontal') {
+                    toIndex = y * width + (width - 1 - x);
+                } else { // vertical
+                    toIndex = (height - 1 - y) * width + x;
+                }
+                newData[toIndex] = layer.data[fromIndex];
+            }
+        }
+        layer.data = newData;
+        addHistoryState(`Отражение по ${direction === 'horizontal' ? 'горизонтали' : 'вертикали'}`);
+        fullRender();
+    }
+
+    async function handleSaveTemplate(e) {
+        e.preventDefault();
+        const modal = document.getElementById('save-template-modal');
+        const projectId = modal.dataset.projectId;
+        const templateName = document.getElementById('template-name').value;
+
+        if (!templateName) {
+            alert('Название шаблона не может быть пустым.');
+            return;
+        }
+
+        const project = await DBManager.getProject(projectId);
+        const newTemplate = { id: `tpl_${Date.now()}`, name: templateName, width: project.width, height: project.height, palette: project.palette };
+
+        await TemplateManager.save(newTemplate);
+        templates.push(newTemplate);
+        closeModal('save-template-modal');
+        alert(`Шаблон "${templateName}" сохранён.`);
+    }
+
+    function populateTemplateSelector() {
+        const select = document.getElementById('project-template');
+        select.innerHTML = '<option value="">Без шаблона</option>';
+        templates.forEach(template => {
+            const option = document.createElement('option');
+            option.value = template.id;
+            option.textContent = `${template.name} (${template.width}x${template.height})`;
+            select.appendChild(option);
+        });
+    }
+
+    function handleTemplateChange(e) {
+        const templateId = e.target.value;
+        document.getElementById('canvas-size').disabled = !!templateId;
+        document.getElementById('default-palette').disabled = !!templateId;
+    }
+
+    // --- Экспорт ---
+    
+    function exportCurrentFrameAsPNG() {
+        const { width, height, name } = currentProject;
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = width;
+        exportCanvas.height = height;
+        const exportCtx = exportCanvas.getContext('2d');
+        
+        const frame = currentProject.frames[activeFrameIndex];
+        frame.layers.forEach(layer => {
+            if (layer.visible) {
+                renderLayerToContext(exportCtx, layer);
+            }
+        });
+        
+        const url = exportCanvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${name.replace(/[^a-z0-9]/gi, '_')}_frame_${activeFrameIndex + 1}.png`;
+        a.click();
+    }
+    
+    async function exportAnimationAsZip() {
+        if (typeof JSZip === 'undefined') {
+            alert('Не удалось загрузить библиотеку для создания ZIP. Пожалуйста, проверьте интернет-соединение.');
+            // Динамически загружаем JSZip
+            const script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+            script.onload = () => exportAnimationAsZip(); // Повторяем попытку после загрузки
+            document.head.appendChild(script);
+            return;
+        }
+
+        const zip = new JSZip();
+        const { width, height, name } = currentProject;
+        
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = width;
+        tempCanvas.height = height;
+        const tempCtx = tempCanvas.getContext('2d');
+        
+        for (let i = 0; i < currentProject.frames.length; i++) {
+            clearCanvas(tempCtx);
+            const frame = currentProject.frames[i];
+            frame.layers.forEach(layer => {
+                if (layer.visible) {
+                    renderLayerToContext(tempCtx, layer);
+                }
+            });
+            
+            const dataUrl = tempCanvas.toDataURL('image/png');
+            const blob = await (await fetch(dataUrl)).blob();
+            zip.file(`frame_${String(i + 1).padStart(4, '0')}.png`, blob);
+        }
+        
+        zip.generateAsync({ type: 'blob' }).then(content => {
+            const url = URL.createObjectURL(content);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${name.replace(/[^a-z0-9]/gi, '_')}_animation.zip`;
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+    }
+
+    // ===================================================================
+    // ========================= ОБРАБОТЧИКИ СОБЫТИЙ =========================
+    // ===================================================================
+    
+    function addEventListeners() {
+        function moveLayerToIndex(fromIndex, toIndex) {
+            const layers = currentProject.frames[activeFrameIndex].layers;
+            const [movedLayer] = layers.splice(fromIndex, 1);
+            layers.splice(toIndex, 0, movedLayer);
+            activeLayerIndex = toIndex;
+            addHistoryState('Порядок слоев изменен');
+            renderLayers();
+        }
+        // --- Менеджер проектов ---
+        document.getElementById('new-project-btn').addEventListener('click', () => {
+            populateTemplateSelector();
+            showModal('new-project-modal');
+        });
+        document.getElementById('new-project-form').addEventListener('submit', handleNewProject);
+        document.getElementById('cancel-new-project').addEventListener('click', () => closeModal('new-project-modal'));
+        document.getElementById('import-project-btn').addEventListener('click', importProjectFromJson);
+        projectList.addEventListener('click', handleProjectListClick);
+        document.getElementById('project-template').addEventListener('change', handleTemplateChange);
+        document.getElementById('rename-project-form').addEventListener('submit', handleRenameProject);
+        document.getElementById('cancel-rename-project').addEventListener('click', () => closeModal('rename-project-modal'));
+        document.getElementById('project-search').addEventListener('input', renderProjectList);
+        document.getElementById('project-sort').addEventListener('change', renderProjectList);
+
+        // --- Редактор: общие ---
+        document.getElementById('back-to-projects-btn').addEventListener('click', async () => {
+            if (unsavedChanges) {
+                if (!confirm('У вас есть несохранённые изменения. Вы уверены, что хотите выйти?')) {
+                    return;
+                }
+            }
+            await saveCurrentProject(); // Автосохранение при выходе
+            await loadAndRenderProjects();
+            editorView.style.display = 'none';
+            projectManagerView.style.display = 'flex';
+            clearSelection();
+            currentProject = null;
+        });
+        
+        document.getElementById('save-project-btn').addEventListener('click', () => saveCurrentProject());
+        document.getElementById('undo-btn').addEventListener('click', undo);
+        document.getElementById('redo-btn').addEventListener('click', redo);
+        
+        // --- Редактор: холст ---
+        mainCanvas.addEventListener('mousedown', (e) => {
+            // Исправление для одиночного клика
+            handleCanvasMouseDown(e);
+            if (activeTool === 'pencil' || activeTool === 'eraser') {
+                // Для этих инструментов mouseup добавляет в историю,
+                // но если это был просто клик, нужно добавить сразу.
+                // Мы симулируем mouseup, чтобы завершить "мазок" из одного пикселя.
+                const onMouseUp = () => {
+                    handleCanvasMouseUp(e);
+                    mainCanvas.removeEventListener('mouseup', onMouseUp);
+                };
+                mainCanvas.addEventListener('mouseup', onMouseUp);
+            }
+        });
+        mainCanvas.addEventListener('mousemove', handleCanvasMouseMove);
+        mainCanvas.addEventListener('mouseleave', () => { isDrawing = false; });
+        document.querySelector('.center-panel').addEventListener('wheel', e => {
+            e.preventDefault();
+            zoomLevel -= e.deltaY * 0.01;
+            zoomLevel = Math.max(2, Math.min(50, zoomLevel));
+            setupCanvas();
+            renderGrid();
+        }, { passive: false });
+
+        // --- Редактор: инструменты ---
+        document.getElementById('tools-container').addEventListener('click', e => {
+            const button = e.target.closest('.tool-button');
+            if (button && button.dataset.tool === 'picker' && 'EyeDropper' in window) {
+                const eyeDropper = new EyeDropper();
+                eyeDropper.open()
+                    .then(result => {
+                        activeColor = result.sRGBHex;
+                        colorPicker.value = activeColor;
+                        updateActivePaletteColor();
+                        // Возвращаемся к карандашу для удобства
+                        const pencilButton = document.querySelector('.tool-button[data-tool="pencil"]');
+                        if (pencilButton) pencilButton.click();
+                    })
+                    .catch(err => {
+                        console.warn('EyeDropper был отменен.', err);
+                    });
+            } else if (button) {
+                const newTool = button.dataset.tool;
+                if (activeTool === 'select' && newTool !== 'select') {
+                    clearSelection();
+                }
+                document.querySelector('.tool-button.active').classList.remove('active');
+                button.classList.add('active');
+                activeTool = newTool;
+                mainCanvas.style.cursor = (activeTool === 'select' && selection.active) ? 'move' : 'crosshair';
+            }
+
+        });
+        
+        colorPicker.addEventListener('input', e => {
+            activeColor = e.target.value;
+            updateActivePaletteColor();
+        });
+        
+        // Обработчик для hex-поля ввода
+        const hexInput = document.getElementById('color-hex-input');
+        if (hexInput) {
+            hexInput.addEventListener('input', e => {
+                let value = e.target.value.trim();
+                // Добавляем # если его нет
+                if (value && !value.startsWith('#')) {
+                    value = '#' + value;
+                }
+                // Проверяем валидность
+                if (isValidHexColor(value)) {
+                    activeColor = value;
+                    colorPicker.value = value;
+                    updateActivePaletteColor();
+                }
+            });
+            
+            hexInput.addEventListener('blur', e => {
+                let value = e.target.value.trim();
+                if (value && !value.startsWith('#')) {
+                    value = '#' + value;
+                }
+                // Если цвет невалидный, возвращаем предыдущее значение
+                if (!isValidHexColor(value)) {
+                    e.target.value = activeColor.toUpperCase();
+                } else {
+                    activeColor = value;
+                    colorPicker.value = value;
+                    updateActivePaletteColor();
+                }
+            });
+        }
+        
+        // --- Редактор: палитра ---
+        paletteContainer.addEventListener('click', e => {
+            const colorDiv = e.target.closest('.palette-color');
+            if (colorDiv) {
+                activeColor = colorDiv.dataset.color;
+                colorPicker.value = activeColor;
+                if (hexInput) hexInput.value = activeColor.toUpperCase();
+                updateActivePaletteColor();
+            }
+        });
+        document.getElementById('add-to-palette-btn').addEventListener('click', () => {
+            if (!currentProject.palette.includes(activeColor)) {
+                currentProject.palette.push(activeColor);
+                renderPalette();
+                setUnsavedChanges(true);
+            }
+        });
+        
+        // --- Редактор: слои ---
+        document.getElementById('add-layer-btn').addEventListener('click', addLayer);
+        document.getElementById('remove-layer-btn').addEventListener('click', removeLayer);
+        document.getElementById('move-layer-up-btn').addEventListener('click', () => moveLayer('up'));
+        document.getElementById('move-layer-down-btn').addEventListener('click', () => moveLayer('down'));
+        layerList.addEventListener('click', e => {
+            const item = e.target.closest('.layer-item');
+            if (!item) return;
+            
+            const index = parseInt(item.dataset.layerIndex, 10);
+            
+            if (e.target.closest('.layer-visibility')) {
+                const layers = currentProject.frames[activeFrameIndex].layers;
+                layers[index].visible = !layers[index].visible;
+                addHistoryState('Изменена видимость слоя');
+                renderLayers();
+                fullRender();
+            } else {
+                activeLayerIndex = index;
+                renderLayers();
+            }
+        });
+
+        layerList.addEventListener('dblclick', e => {
+            const nameSpan = e.target.closest('.layer-name');
+            if (!nameSpan) return;
+
+            const item = nameSpan.closest('.layer-item');
+            const index = parseInt(item.dataset.layerIndex, 10);
+            const layer = currentProject.frames[activeFrameIndex].layers[index];
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = layer.name;
+
+            nameSpan.innerHTML = '';
+            nameSpan.appendChild(input);
+            input.focus();
+            input.select();
+
+            const saveName = () => {
+                const newName = input.value.trim();
+                if (newName && newName !== layer.name) {
+                    layer.name = newName;
+                    addHistoryState('Слой переименован');
+                }
+                renderLayers(); // Re-render to show the span again
+            };
+            input.addEventListener('blur', saveName);
+            input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') input.blur(); });
+        });
+        
+        // --- Drag-and-Drop для слоев ---
+        let draggedLayer = null;
+
+        layerList.addEventListener('dragstart', e => {
+            draggedLayer = e.target.closest('.layer-item');
+            if (draggedLayer) {
+                e.dataTransfer.effectAllowed = 'move';
+                setTimeout(() => draggedLayer.classList.add('dragging'), 0);
+            }
+        });
+
+        layerList.addEventListener('dragend', e => {
+            if (draggedLayer) {
+                draggedLayer.classList.remove('dragging');
+                document.querySelectorAll('.layer-item').forEach(el => {
+                    el.classList.remove('drag-over-top', 'drag-over-bottom');
+                });
+                draggedLayer = null;
+            }
+        });
+
+        layerList.addEventListener('dragover', e => {
+            e.preventDefault();
+            const targetLayer = e.target.closest('.layer-item');
+            if (targetLayer && draggedLayer && targetLayer !== draggedLayer) {
+                document.querySelectorAll('.layer-item').forEach(el => {
+                    el.classList.remove('drag-over-top', 'drag-over-bottom');
+                });
+                const rect = targetLayer.getBoundingClientRect();
+                const isAfter = e.clientY > rect.top + rect.height / 2;
+                targetLayer.classList.add(isAfter ? 'drag-over-bottom' : 'drag-over-top');
+            }
+        });
+
+        layerList.addEventListener('drop', e => {
+            e.preventDefault();
+            const targetLayer = e.target.closest('.layer-item');
+            if (targetLayer && draggedLayer) {
+                const fromIndex = parseInt(draggedLayer.dataset.layerIndex, 10);
+                let toIndex = parseInt(targetLayer.dataset.layerIndex, 10);
+                const rect = targetLayer.getBoundingClientRect();
+                const isAfter = e.clientY > rect.top + rect.height / 2;
+                if (isAfter && fromIndex < toIndex) toIndex--;
+                if (!isAfter && fromIndex > toIndex) toIndex++;
+
+                moveLayerToIndex(fromIndex, toIndex);
+            }
+        });
+
+        // --- Редактор: кадры ---
+        document.getElementById('add-frame-btn').addEventListener('click', addFrame);
+        framesPanel.addEventListener('click', e => {
+            const frameDiv = e.target.closest('.frame');
+            if (!frameDiv) return;
+            
+            const index = parseInt(frameDiv.dataset.frameIndex, 10);
+            
+            if (e.target.matches('.duplicate-frame-btn')) {
+                duplicateFrame(index);
+            } else if (e.target.matches('.delete-frame-btn')) {
+                deleteFrame(index);
+            } else {
+                activeFrameIndex = index;
+                activeLayerIndex = 0; // Сбрасываем на первый слой при смене кадра
+                renderFrames();
+                renderLayers();
+                fullRender();
+            }
+        });
+
+        // --- Drag-and-Drop для кадров ---
+        let draggedFrame = null;
+
+        framesPanel.addEventListener('dragstart', e => {
+            draggedFrame = e.target.closest('.frame');
+            if (draggedFrame) {
+                e.dataTransfer.effectAllowed = 'move';
+                // Небольшая задержка, чтобы браузер успел создать "призрак" элемента
+                setTimeout(() => {
+                    draggedFrame.classList.add('dragging');
+                }, 0);
+            }
+        });
+
+        framesPanel.addEventListener('dragend', e => {
+            if (draggedFrame) {
+                draggedFrame.classList.remove('dragging');
+                document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+                draggedFrame = null;
+            }
+        });
+
+        framesPanel.addEventListener('dragover', e => {
+            e.preventDefault();
+            const targetFrame = e.target.closest('.frame');
+            if (targetFrame && draggedFrame && targetFrame !== draggedFrame) {
+                document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+                targetFrame.classList.add('drag-over');
+            }
+        });
+
+        framesPanel.addEventListener('dragleave', e => {
+            const targetFrame = e.target.closest('.frame');
+            if (targetFrame) targetFrame.classList.remove('drag-over');
+        });
+        
+        // --- Редактор: анимация и предпросмотр ---
+        document.getElementById('fps-slider').addEventListener('input', e => {
+            currentProject.fps = e.target.value;
+            document.getElementById('fps-value').textContent = e.target.value;
+            setUnsavedChanges(true);
+        });
+        
+        // --- Редактор: эффекты ---
+        document.getElementById('onion-skin-btn').addEventListener('click', () => {
+            showOnionSkin = !showOnionSkin;
+            document.getElementById('onion-skin-btn').classList.toggle('active', showOnionSkin);
+            renderOnionSkin();
+        });
+        document.getElementById('invert-colors-btn').addEventListener('click', invertLayerColors);
+        document.getElementById('outline-btn').addEventListener('click', outlineLayer);
+        document.getElementById('flip-h-btn').addEventListener('click', () => flipLayer('horizontal'));
+        framesPanel.addEventListener('drop', e => {
+            e.preventDefault();
+            const targetFrame = e.target.closest('.frame');
+            if (targetFrame && draggedFrame) {
+                const fromIndex = parseInt(draggedFrame.dataset.frameIndex, 10);
+                const toIndex = parseInt(targetFrame.dataset.frameIndex, 10);
+
+                const [movedFrame] = currentProject.frames.splice(fromIndex, 1);
+                currentProject.frames.splice(toIndex, 0, movedFrame);
+
+                activeFrameIndex = toIndex; // Делаем перетащенный кадр активным
+                addHistoryState('Порядок кадров изменён');
+                renderFrames();
+            }
+        });
+        document.getElementById('flip-v-btn').addEventListener('click', () => flipLayer('vertical'));
+        
+        // --- Редактор: экспорт ---
+        document.getElementById('export-png-btn').addEventListener('click', exportCurrentFrameAsPNG);
+        document.getElementById('export-anim-btn').addEventListener('click', exportAnimationAsZip);
+        
+        // --- Редактор: табы ---
+        document.querySelector('.bottom-tabs').addEventListener('click', e => {
+            if (e.target.matches('.tab-button')) {
+                const tabId = e.target.dataset.tab;
+                document.querySelector('.tab-button.active').classList.remove('active');
+                document.querySelector('.tab-content.active').classList.remove('active');
+                e.target.classList.add('active');
+                document.getElementById(tabId).classList.add('active');
+            }
+        });
+        
+        // --- Горячие клавиши ---
+        document.addEventListener('keydown', e => {
+            if (editorView.style.display !== 'flex') return; // Работают только в редакторе
+            
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 's') { e.preventDefault(); saveCurrentProject(); }
+                if (e.key === 'z') { e.preventDefault(); undo(); }
+                if (e.key === 'y') { e.preventDefault(); redo(); }
+                if (e.key === 'd' && selection.active) {
+                    e.preventDefault();
+                    clearSelection();
+                }
+                if (e.key === 'c' && selection.active) {
+                    e.preventDefault();
+                    // Копирование
+                    clipboard.w = selection.w;
+                    clipboard.h = selection.h;
+                    clipboard.data = new Uint32Array(selection.w * selection.h);
+                    const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+                    for (let i = 0; i < selection.h; i++) {
+                        for (let j = 0; j < selection.w; j++) {
+                            const fromIndex = (selection.y + i) * currentProject.width + (selection.x + j);
+                            const toIndex = i * selection.w + j;
+                            clipboard.data[toIndex] = layer.data[fromIndex];
+                        }
+                    }
+                    console.log('Выделение скопировано в буфер обмена.');
+                }
+                if (e.key === 'v' && clipboard.data) {
+                    e.preventDefault();
+                    // Вставка
+                    clearSelection();
+                    const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
+                    const pasteX = 0; // Вставляем в левый верхний угол
+                    const pasteY = 0;
+                    for (let i = 0; i < clipboard.h; i++) {
+                        for (let j = 0; j < clipboard.w; j++) {
+                            const fromIndex = i * clipboard.w + j;
+                            const toIndex = (pasteY + i) * currentProject.width + (pasteX + j);
+                            if (pasteX + j < currentProject.width && pasteY + i < currentProject.height) {
+                                layer.data[toIndex] = clipboard.data[fromIndex];
+                            }
+                        }
+                    }
+                    addHistoryState('Вставка из буфера');
+                    fullRender();
+                    // Можно автоматически выделить вставленную область
+                }
+            } else {
+                switch(e.key.toLowerCase()) {
+                    case 'p': activeTool = 'pencil'; break;
+                    case 'e': activeTool = 'eraser'; break;
+                    case 'f': activeTool = 'fill'; break;
+                    case 'i': activeTool = 'picker'; break;
+                    case 'l': activeTool = 'line'; break;
+                    case 'r': activeTool = 'rect'; break;
+                    case 'm': activeTool = 'select'; break;
+                    case 'g': activeTool = 'replace-color'; break; // 'g' как 'global replace'
+                    case 'o': 
+                        e.preventDefault();
+                        document.getElementById('onion-skin-btn').click();
+                        break;
+                    case 'escape':
+                        if (selection.active) {
+                            clearSelection();
+                        }
+                        break;
+                }
+                if (activeTool === 'select' && selection.active) {
+                    // не меняем инструмент, если выделение активно и нажата другая клавиша
+                } else {
+                    const toolButton = document.querySelector(`.tool-button[data-tool="${activeTool}"]`);
+                    if (toolButton) {
+                        document.querySelector('.tool-button.active').classList.remove('active');
+                        toolButton.classList.add('active');
+                    }
+                }
+            }
+        });
+        
+        // --- Предупреждение о несохраненных изменениях ---
+        window.addEventListener('beforeunload', e => {
+            if (unsavedChanges) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+        
+        // --- Автосохранение ---
+        setInterval(() => {
+            if (unsavedChanges && currentProject) {
+                saveCurrentProject('Автосохранение');
+            }
+        }, 30000); // Каждые 30 секунд
+
+        // --- Шаблоны ---
+        document.getElementById('save-template-form').addEventListener('submit', handleSaveTemplate);
+        document.getElementById('cancel-save-template').addEventListener('click', () => closeModal('save-template-modal'));
+    }
+
+    // ===================================================================
+    // ========================= ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ =========================
+    // ===================================================================
+    
+    async function main() {
+        await DBManager.init();
+        await loadAndRenderProjects();
+        addEventListeners();
+        
+        // Динамически загружаем JSZip для экспорта анимаций
+        const script = document.createElement('script');
+        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+        script.async = true;
+        document.head.appendChild(script);
+    }
+
+    main();
+
+})();
+</script>
+
+</body>
+</html>
