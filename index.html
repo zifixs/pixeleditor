@@ -6,14 +6,15 @@
     <title>Pixel Art Editor</title>
     <style>
         /* --- ОБЩИЕ СТИЛИ И ПЕРЕМЕННЫЕ --- */
+        /* --- ОБЩИЕ СТИЛИ И ПЕРЕМЕННЫЕ (ЧЕРНО-БЕЛАЯ ТЕМА) --- */
         :root {
             --bg-color: #1e1e1e;
-            --bg-light: #2a2a2a;
-            --bg-lighter: #3c3c3c;
-            --text-color: #d4d4d4;
-            --primary-color: #0e639c;
-            --primary-hover: #1177bb;
-            --border-color: #4a4a4a;
+            --bg-light: #1a1a1a;
+            --bg-lighter: #2c2c2c;
+            --text-color: #ffffff;
+            --primary-color: #ffffff;
+            --primary-hover: #cccccc;
+            --border-color: #333333;
             --danger-color: #c93c3c;
             --success-color: #3c9c3c;
             --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -31,26 +32,54 @@
             flex-direction: column;
             height: 100vh;
         }
+        
+        /* Кастомные скроллбары */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-light);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-hover);
+        }
+
+        /* Для Firefox */
+        /* Firefox пока не поддерживает полную стилизацию, но можно изменить цвет полосы */
+        /* Подробности: https://developer.mozilla.org/en-US/docs/Web/CSS/::-moz-scrollbar-thumb */
+        /* Оставьте это закомментированным, если хотите сохранить нативный вид скроллбара Firefox */
+        /* * { scrollbar-color: var(--border-color) var(--bg-light); } */
+
 
         button {
-            background-color: var(--primary-color);
+            background-color: var(--bg-lighter);
             color: var(--text-color);
-            border: 1px solid var(--primary-hover);
+            border: 1px solid var(--border-color);
             padding: 8px 15px;
-            border-radius: 4px;
+            border-radius: 6px;
             cursor: pointer;
             transition: background-color 0.2s;
             font-size: 14px;
         }
 
+        
         button:hover {
-            background-color: var(--primary-hover);
+            background-color: var(--border-color);
+            border-color: var(--primary-hover);
         }
         
         button.secondary {
-            background-color: var(--bg-lighter);
+            background-color: transparent;
             border-color: var(--border-color);
         }
+
         button.secondary:hover {
             background-color: var(--border-color);
         }
@@ -60,13 +89,19 @@
             color: #888;
             cursor: not-allowed;
         }
+        
+        button.primary-action {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            border-color: var(--primary-color);
+        }
 
         input, select {
             background-color: var(--bg-light);
             color: var(--text-color);
             border: 1px solid var(--border-color);
             padding: 8px;
-            border-radius: 4px;
+            border-radius: 6px;
         }
 
         /* --- СТАРТОВЫЙ ЭКРАН (МЕНЕДЖЕР ПРОЕКТОВ) --- */
@@ -114,7 +149,7 @@
 
         .project-card {
             background-color: var(--bg-light);
-            border-radius: 8px;
+            border-radius: 12px;
             overflow: hidden;
             display: flex;
             flex-direction: column;
@@ -241,12 +276,13 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            border-radius: 4px;
+            border-radius: 6px;
         }
         
         .tool-button.active {
             background-color: var(--primary-color);
-            border-color: var(--primary-hover);
+            background-color: var(--bg-color);
+            border-color: var(--primary-color);            box-shadow: 0 0 5px var(--primary-color);
         }
         
         .tool-button img {
@@ -276,7 +312,7 @@
             height: 60px;
             background-color: transparent;
             border: 2px solid var(--border-color);
-            border-radius: 8px;
+            border-radius: 12px;
             cursor: pointer;
             box-shadow: 0 2px 4px rgba(0,0,0,0.3);
         }
@@ -285,7 +321,7 @@
             transform: scale(1.05);
         }
         #color-picker::-webkit-color-swatch {
-            border-radius: 6px;
+            border-radius: 10px;
             border: none;
         }
         #color-picker::-moz-color-swatch {
@@ -318,7 +354,7 @@
         .current-color-display {
             width: 100%;
             height: 30px;
-            border-radius: 4px;
+            border-radius: 6px;
             border: 2px solid var(--border-color);
             background-color: var(--bg-lighter);
             display: flex;
@@ -329,6 +365,15 @@
             font-family: monospace;
         }
 
+        .color-picker-container > * {
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .color-picker-container #color-picker {
+            width: 40px; /* Фиксированный размер для кружка */
+            height: 40px;
+            align-self: center; /* Центрируем его */
+        }
         /* Центральная область (холст) */
         .center-panel {
             flex-grow: 1;
@@ -383,7 +428,7 @@
             border-left: 1px solid var(--border-color);
             display: flex;
             flex-direction: column;
-            overflow: hidden;
+            overflow-y: auto;
             flex-shrink: 0;
         }
         
@@ -402,17 +447,14 @@
             width: 100%;
             padding-top: 100%; /* 1:1 Aspect Ratio */
             position: relative;
-            background-color: var(--bg-color);
+            background-color: var(--bg-color);            overflow: hidden;
             margin-bottom: 10px;
         }
         #preview-canvas {
             position: absolute;
             top: 0;
             left: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            image-rendering: pixelated;
+            width: 100%;            height: 100%;            object-fit: contain;            image-rendering: pixelated;
         }
         .fps-control {
             display: flex;
@@ -420,6 +462,18 @@
             gap: 10px;
         }
         .fps-control input { width: 50px; }
+
+        .preview-zoom-controls {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+            margin-top: 5px;
+        }
+        .preview-zoom-controls button {
+            padding: 2px 8px;
+            font-size: 14px;
+            line-height: 1;
+        }
 
         /* Слои */
         #layer-list {
@@ -434,13 +488,13 @@
             display: flex;
             align-items: center;
             padding: 5px;
-            cursor: pointer;
-            border-radius: 3px;
+            cursor: pointer;            border-radius: 5px;
             margin-bottom: 3px;
         }
         
         .layer-item.active {
             background-color: var(--primary-color);
+            border: 1px solid var(--primary-color);
         }
         
         .layer-name {
@@ -500,7 +554,7 @@
         .palette-color {
             width: 24px;
             height: 24px;
-            border-radius: 3px;
+            border-radius: 5px;
             cursor: pointer;
             border: 2px solid transparent;
             box-sizing: border-box;
@@ -564,8 +618,7 @@
             flex-shrink: 0;
             width: 100px;
             height: 100px;
-            border: 2px solid var(--border-color);
-            border-radius: 4px;
+            border: 2px solid var(--border-color);            border-radius: 6px;
             cursor: pointer;
             position: relative;
             background-color: var(--bg-color);
@@ -589,7 +642,7 @@
             color: white;
             background: rgba(0,0,0,0.5);
             padding: 1px 4px;
-            border-radius: 3px;
+            border-radius: 5px;
         }
         
         .frame-actions {
@@ -629,7 +682,7 @@
         }
         #history-log li {
             padding: 3px 5px;
-            border-radius: 3px;
+            border-radius: 5px;
         }
         #history-log li:nth-child(odd) {
             background-color: var(--bg-lighter);
@@ -652,7 +705,7 @@
         .modal-content {
             background-color: var(--bg-light);
             padding: 25px;
-            border-radius: 8px;
+            border-radius: 12px;
             width: 90%;
             max-width: 450px;
             box-shadow: 0 5px 20px rgba(0,0,0,0.4);
@@ -699,8 +752,7 @@
             transform: translateX(-50%);
             padding: 5px 10px;
             background: var(--bg-lighter);
-            color: var(--text-color);
-            border-radius: 4px;
+            color: var(--text-color);            border-radius: 6px;
             font-size: 12px;
             white-space: nowrap;
             opacity: 0;
@@ -730,7 +782,7 @@
                     <option value="name-asc">Сортировать: по имени (А-Я)</option>
                 </select>
                 <button id="import-project-btn" data-tooltip="Импортировать проект из JSON файла">Открыть</button>
-                <button id="new-project-btn">Новый проект</button>
+                <button id="new-project-btn" class="primary-action">Новый проект</button>
             </div>
         </header>
         <main id="project-list-container">
@@ -750,7 +802,7 @@
                 <button id="back-to-projects-btn" data-tooltip="Вернуться к списку проектов">&lt; Проекты</button>
                 <span id="project-title"></span><span id="unsaved-indicator">*</span>
             </div>
-            <div>
+            <div style="display:flex; gap: 8px;">
                 <button id="undo-btn" data-tooltip="Отменить (Ctrl+Z)" disabled>Undo</button>
                 <button id="redo-btn" data-tooltip="Повторить (Ctrl+Y)" disabled>Redo</button>
                 <button id="export-png-btn" data-tooltip="Экспорт кадра в PNG">Экспорт PNG</button>
@@ -762,7 +814,9 @@
         <main class="main-editor-area">
             <!-- Левая панель: Инструменты -->
             <aside class="left-panel">
+                
                 <div id="tools-container">
+                    
                     <button class="tool-button active" data-tool="pencil" data-tooltip="Карандаш (P)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXBlbmNpbCI+PHBhdGggZD0iTTIzIDE5YTItMiAwIDAgMS0yIDJIN2EyLTIgMCAwIDEtMi0yVjVhMi0yIDAgMCAxIDItMmgxNGMyLjIgMCA0IDEuOCAzIDR2OGE1IDUgMCAwIDEtNyA3bC0zIDNhNSA1IDAgMCAwLTcgN3YxIi8+PHBhdGggZD0iTTE4LjUgMi41YTItMiAwIDAgMSAzIDNsLTEyIDEyTDIgMjJsMy41LTdsMTItMTJaIi8+PC9zdmc+"></button>
                     <button class="tool-button" data-tool="eraser" data-tooltip="Ластик (E)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLWVyYXNlciI+PHBhdGggZD0iTTIxIDE5YTIgMiAwIDAgMS0yIDJIN2EyLTIgMCAwIDEtMi0yVjVhMi0yIDAgMCAxIDItMmgxNGMyLjIgMCA0IDEuOCAzIDR2OGE1IDUgMCAwIDEtNyA3bC0zIDNhNSA1IDAgMCAwLTcgN3YxIi8+PHBhdGggZD0iTTE4IDljLTEuMSAwLTIgLjktMiAybTAtNGMtMS4xIDAtMiAuOS0yIDJtMiA0YzEuMSAwIDItLjkgMi0ybTAtNGMxLjEgMCAyLS45IDItMiIvPjwvc3ZnPg=="></button>
                     <button class="tool-button" data-tool="fill" data-tooltip="Заливка (F)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZhtPSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXBhaW50LWJ1Y2tldCI+PHBhdGggZD0iTTE5IDEyYTcgNyAwIDAgMS0xNCAwYzAtMy4zIDEuOC02LjIgNC41LTguMWE3IDcgMCAwIDEgOS45IDguMVoiLz48cGF0aCBkPSJNMjIgMTJsLTUuMi01LjJNMtwoMTlsNi4yLTYuMiIvPjwvc3ZnPg=="></button>
@@ -770,7 +824,10 @@
                     <button class="tool-button" data-tool="line" data-tooltip="Линия (L)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXNwbGFzaCI+PGxpbmUgeDE9IjUiIHgyPSIxOSIgeTE9IjUiIHkyPSIxOSIvPjwvc3ZnPg=="></button>
                     <button class="tool-button" data-tool="rect" data-tooltip="Прямоугольник (R)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGNsYXNzPSJsdWNpZGUgbHVjaWRlLXJlY3RhbmdsZS1ob3Jpem9udGFsIj48cmVjdCB3aWR0aD0iMjAiIGhlaWdodD0iMTIiIHg9IjIiIHk9IjYiIHJ4PSIyIi8+PC9zdmc+"></button>
                     <button class="tool-button" data-tool="select" data-tooltip="Выделение (M)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1kYXNoYXJyYXk9IjQgMiI+PHJlY3Qgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiB4PSIzIiB5PSIzIiByeD0iMiIvPjwvc3ZnPg=="></button>
+                    
                     <button class="tool-button" data-tool="replace-color" data-tooltip="Замена цвета"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMCAxMGMwIDUtNSA4LTggOC00IDAtOC0zLTgtOHMzLjEzLTcuNDIgNy4yNC04LjA2Ii8+PHBhdGggZD0iTTMTIgNWwtMy41IDMuNU0xMiA1djMuNUwxNS41IDUiLz48cGF0aCBkPSJtMTQgOSA2IDYiLz48cGF0aCBkPSJNMTkuMTcgMTEuMTdhMi44MiAyLjgyIDAgMCAxIDAgNGwtNSA1YTIuODIgMi44MiAwIDAgMS00IDBsLTUgNWEyLjgyIDIuODIgMCAwIDEgMC00bDEwLTEwYTIuODIgMi44MiAwIDAgMSAzLjk5IDBaIi8+PC9zdmc+"></button>
+                    
+                    <button class="tool-button" data-tool="gradient" data-tooltip="Градиент"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxsaW5lYXJHcmFkaWVudCBpZD0iZ3JhZCIgeDE9IjAlIiB5MT0iMCUiIHgyPSIxMDAlIiB5Mj0iMTAwJSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3R5bGU9InN0b3AtY29sb3I6I2ZmZmZmZjsgc3RvcC1vcGFjaXR5OiAxOyIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3R5bGU9InN0b3AtY29sb3I6IzY2NjY2Njsgc3RvcC1vcGFjaXR5OiAxOyIvPjwvbGluZWFyR3JhZGllbnQ+PHJlY3QgeD0iMyIgeT0iMyIgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiByeD0iMiIgcng9IjIiIGZpbGw9InVybCgjZ3JhZCkiLz48L3N2Zz4="></button>
                 </div>
                 <div class="color-picker-container">
                     <input type="color" id="color-picker" value="#FFFFFF" data-tooltip="Выбор цвета">
@@ -805,6 +862,11 @@
                         <label for="fps-slider">FPS:</label>
                         <input type="range" id="fps-slider" min="1" max="30" value="12">
                         <span id="fps-value">12</span>
+                    </div>
+                    <div class="preview-zoom-controls">
+                        <button id="preview-zoom-out" data-tooltip="Уменьшить предпросмотр">-</button>
+                        <button id="preview-zoom-in" data-tooltip="Увеличить предпросмотр">+</button>
+                        <span id="preview-zoom-value">1x</span>
                     </div>
                 </div>
                 <div class="panel-section">
@@ -878,18 +940,18 @@
                     <input type="text" id="new-project-name" required>
                 </div>
                 <div class="form-group">
-                    <label for="canvas-size">Размер холста (пиксели)</label>
-                    <select id="canvas-size">
-                        <option value="16x16">16x16</option>
-                        <option value="32x32" selected>32x32</option>
-                        <option value="48x48">48x48</option>
-                        <option value="64x64">64x64</option>
-                    </select>
+                    <label>Размер холста (пиксели)</label>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <label for="canvas-width" style="flex-shrink: 0;">Ш:</label>
+                        <input type="number" id="canvas-width" value="32" min="1" max="2048" required>
+                        <label for="canvas-height" style="flex-shrink: 0;">В:</label>
+                        <input type="number" id="canvas-height" value="32" min="1" max="2048" required>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="default-palette">Палитра по умолчанию</label>
                     <select id="default-palette">
-                        <option value="pico8">PICO-8 (16 цветов)</option>
+                        <option value="bw">Черно-белая</option>
                         <option value="empty">Пустая палитра</option>
                     </select>
                 </div>
@@ -938,7 +1000,6 @@
     <!-- Скрытый input для импорта файлов -->
     <input type="file" id="file-importer" class="hidden" accept=".json">
 
-
 <script>
 // Оборачиваем весь код в IIFE для изоляции области видимости
 (function() {
@@ -979,6 +1040,7 @@
     let activeColor = '#FFFFFF';
     let zoomLevel = 15;
     let isDrawing = false;
+    let previewZoom = 1;
     let unsavedChanges = false;
     
     let activeLayerIndex = 0;
@@ -1010,7 +1072,7 @@
     // --- Константы ---
     const DB_NAME = 'PixelArtEditorDB';
     const DB_VERSION = 2; // Увеличиваем версию для добавления нового хранилища
-    const STORES = { PROJECTS: 'projects', TEMPLATES: 'templates' };
+    const STORES = { PROJECTS: 'projects', TEMPLATES: 'templates' }; 
     
     const DEFAULT_PALETTES = {
         pico8: [
@@ -1018,6 +1080,9 @@
             '#AB5236', '#5F574F', '#C2C3C7', '#FFF1E8',
             '#FF004D', '#FFA300', '#FFEC27', '#00E436',
             '#29ADFF', '#83769C', '#FF77A8', '#FFCCAA'
+        ],
+        bw: [
+            '#000000', '#FFFFFF'
         ],
         empty: []
     };
@@ -1242,7 +1307,8 @@
     function handleNewProject(e) {
         e.preventDefault();
         const name = document.getElementById('new-project-name').value;
-        const size = document.getElementById('canvas-size').value.split('x');
+        const widthInput = document.getElementById('canvas-width');
+        const heightInput = document.getElementById('canvas-height');
         const paletteOption = document.getElementById('default-palette').value;
         const templateId = document.getElementById('project-template').value;
 
@@ -1251,8 +1317,8 @@
             return;
         }
 
-        let projectWidth = parseInt(size[0], 10);
-        let projectHeight = parseInt(size[1], 10);
+        let projectWidth = parseInt(widthInput.value, 10);
+        let projectHeight = parseInt(heightInput.value, 10);
         let projectPalette = [...DEFAULT_PALETTES[paletteOption]];
 
         if (templateId) {
@@ -1261,6 +1327,8 @@
                 projectWidth = template.width;
                 projectHeight = template.height;
                 projectPalette = [...template.palette];
+                widthInput.value = projectWidth;
+                heightInput.value = projectHeight;
             }
         }
 
@@ -1291,6 +1359,8 @@
         openProject(newProject);
         closeModal('new-project-modal');
         document.getElementById('new-project-form').reset();
+        widthInput.value = 32; // Возвращаем значения по умолчанию
+        heightInput.value = 32;
     }
     
     let marchingAntsInterval = null;
@@ -1814,7 +1884,7 @@
         }
     }
 
-    function handleCanvasMouseUp(e) {
+    function handleCanvasMouseUp(e) {        
         if (!isDrawing) return;
         isDrawing = false;
         const { x, y } = getCanvasCoords(e);
@@ -1826,13 +1896,13 @@
 
         const layer = currentProject.frames[activeFrameIndex].layers[activeLayerIndex];
         const color = hexToRgbaInt(activeColor);
-        const eraseColor = 0; // Прозрачный
+        const eraseColor = 0; 
 
         if (activeTool === 'line') {
             drawLine(this.startPos.x, this.startPos.y, x, y, (px, py) => {
                 const index = py * currentProject.width + px;
                 layer.data[index] = color;
-            });
+            });            this.startPos = null;
             addHistoryState('Нарисована линия');
         } else if (activeTool === 'rect') {
             drawRect(this.startPos.x, this.startPos.y, x, y, (px, py) => {
@@ -1845,9 +1915,7 @@
             addHistoryState(activeTool === 'pencil' ? 'Рисование' : 'Стирание');
         }
         
-        this.startPos = null;
-        this.tempCanvas = null;
-        this.tempCtx = null;
+        this.startPos = null;        this.tempCanvas = null;        this.tempCtx = null;
         
         fullRender();
     }
@@ -2435,6 +2503,16 @@
         const templateId = e.target.value;
         document.getElementById('canvas-size').disabled = !!templateId;
         document.getElementById('default-palette').disabled = !!templateId;
+        const widthInput = document.getElementById('canvas-width');
+        const heightInput = document.getElementById('canvas-height');
+        const paletteSelect = document.getElementById('default-palette');
+
+        widthInput.disabled = !!templateId;
+        heightInput.disabled = !!templateId;
+        paletteSelect.disabled = !!templateId;
+
+        const template = templates.find(t => t.id === templateId);
+        if (template) { widthInput.value = template.width; heightInput.value = template.height; }
     }
 
     // --- Экспорт ---
@@ -2521,6 +2599,7 @@
             populateTemplateSelector();
             showModal('new-project-modal');
         });
+
         document.getElementById('new-project-form').addEventListener('submit', handleNewProject);
         document.getElementById('cancel-new-project').addEventListener('click', () => closeModal('new-project-modal'));
         document.getElementById('import-project-btn').addEventListener('click', importProjectFromJson);
@@ -2572,9 +2651,9 @@
             zoomLevel -= e.deltaY * 0.01;
             zoomLevel = Math.max(2, Math.min(50, zoomLevel));
             setupCanvas();
-            renderGrid();
+            fullRender(); // Полная перерисовка, а не только сетки
         }, { passive: false });
-
+        
         // --- Редактор: инструменты ---
         document.getElementById('tools-container').addEventListener('click', e => {
             const button = e.target.closest('.tool-button');
@@ -2814,10 +2893,6 @@
             }
         });
 
-        framesPanel.addEventListener('dragleave', e => {
-            const targetFrame = e.target.closest('.frame');
-            if (targetFrame) targetFrame.classList.remove('drag-over');
-        });
         
         // --- Редактор: анимация и предпросмотр ---
         document.getElementById('fps-slider').addEventListener('input', e => {
@@ -2825,6 +2900,20 @@
             document.getElementById('fps-value').textContent = e.target.value;
             setUnsavedChanges(true);
         });
+
+        document.getElementById('preview-zoom-in').addEventListener('click', () => {
+            previewZoom = Math.min(previewZoom + 0.5, 5);
+            updatePreviewZoom();
+        });
+        document.getElementById('preview-zoom-out').addEventListener('click', () => {
+            previewZoom = Math.max(previewZoom - 0.5, 0.5);
+            updatePreviewZoom();
+        });
+
+        function updatePreviewZoom() {
+            previewCanvas.style.transform = `scale(${previewZoom})`;
+            document.getElementById('preview-zoom-value').textContent = `${previewZoom}x`;
+        };
         
         // --- Редактор: эффекты ---
         document.getElementById('onion-skin-btn').addEventListener('click', () => {
@@ -2987,6 +3076,10 @@
 
 })();
 </script>
+
+
+
+
 
 </body>
 </html>
